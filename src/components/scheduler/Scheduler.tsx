@@ -174,7 +174,7 @@ export function Scheduler({ queues }: SchedulerProps) {
       </div>
 
       {editorOpen ? (
-        <div className="scheduler-editor-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { setEditingId(null); setError(""); } }}>
+        <div className="scheduler-editor-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { setEditingId(null); setEditorOpen(false); setDraft(blankDraft(queues[0] ?? "Standard Queue")); setError(""); } }}>
           <section className="scheduler-editor" role="dialog" aria-modal="true" aria-labelledby="scheduler-editor-title">
             <div className="scheduler-editor-heading"><div><span className="phase5-kicker">{editingId ? "EDIT AUTOMATION" : "NEW AUTOMATION"}</span><h3 id="scheduler-editor-title">{editingId ? "Update schedule" : "Create a schedule"}</h3></div><button type="button" aria-label="Close schedule editor" onClick={() => { setEditingId(null); setEditorOpen(false); setDraft(blankDraft(queues[0] ?? "Standard Queue")); setError(""); }}><X size={17} /></button></div>
             <form onSubmit={saveRule}>
