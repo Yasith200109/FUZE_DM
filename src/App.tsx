@@ -21,6 +21,8 @@ import { TorrentManager } from "./components/torrents/TorrentManager";
 import { HistoryWorkspace, type ActivityRecord, type RemovedHistoryDownload } from "./components/history/HistoryWorkspace";
 import { BackupWorkspace, type BackupPayload } from "./components/backup/BackupWorkspace";
 import { readPersisted, writePersisted } from "./lib/persistence";
+import { createId } from "./lib/ids";
+import { normalizeHttpUrl } from "./lib/urls";
 
 type PageKey = "overview" | "downloads" | "library" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "history" | "backup" | "settings";
 type DownloadStatus = "downloading" | "queued" | "paused" | "completed" | "failed";
@@ -138,11 +140,7 @@ function sizeInBytes(size: string): number {
   return Number.isFinite(value) && power >= 0 ? value * Math.pow(1024, power) : -1;
 }
 
-function normalizeDownloadUrl(value: string): string {
-  const parsed = new URL(value); parsed.hash = "";
-  if ((parsed.protocol === "https:" && parsed.port === "443") || (parsed.protocol === "http:" && parsed.port === "80")) parsed.port = "";
-  return parsed.href;
-}
+
 function uniqueDownloadName(value: string, existing: DownloadItem[]): string {
   const dot = value.lastIndexOf("."); const stem = dot > 0 ? value.slice(0, dot) : value; const extension = dot > 0 ? value.slice(dot) : "";
   const names = new Set(existing.map(item => item.name.toLocaleLowerCase())); let index = 2; let candidate = stem + " (" + index + ")" + extension;
@@ -218,7 +216,7 @@ export default function App() {
   useEffect(()=>{const onKeyDown=(event:KeyboardEvent)=>{const mod=event.metaKey||event.ctrlKey;if(mod&&event.key.toLowerCase()==="n"){event.preventDefault();setModal(true);}if(mod&&event.key.toLowerCase()==="k"){event.preventDefault();document.querySelector<HTMLInputElement>(".search-box input")?.focus();}if(event.key==="Escape")setModal(false);};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);},[]);
 
   const recordActivity=(kind:ActivityRecord["kind"],title:string,detail:string)=>{
-    const event:ActivityRecord={id:String(Date.now())+"-"+Math.random().toString(36).slice(2,8),kind,title,detail,timestamp:Date.now()};
+    const event:ActivityRecord={id:createId("activity"),kind,title,detail,timestamp:Date.now()};
     setActivities(list=>[event,...list].slice(0,250));
   };
   const active=downloads.filter(d=>d.status==="downloading").length;
@@ -316,13 +314,13 @@ export default function App() {
   const addDownloads=(items:{url:string;fileName:string}[],strategy:"skip"|"rename")=>{
     const working=[...downloads];const additions:DownloadItem[]=[];let skipped=0;let renamed=0;
     items.forEach((entry,index)=>{
-      let parsed:URL;try{parsed=new URL(normalizeDownloadUrl(entry.url));}catch{skipped+=1;return;}
-      let filename=entry.fileName.trim()||"New download";const urlKey=normalizeDownloadUrl(parsed.href);
-      const urlDuplicate=working.some(item=>{if(item.url){try{return normalizeDownloadUrl(item.url)===urlKey;}catch{return false;}}return item.source.toLocaleLowerCase()===parsed.hostname.toLocaleLowerCase()&&item.name.toLocaleLowerCase()===filename.toLocaleLowerCase();});
+      let parsed:URL;try{parsed=new URL(normalizeHttpUrl(entry.url));}catch{skipped+=1;return;}
+      let filename=entry.fileName.trim()||"New download";const urlKey=normalizeHttpUrl(parsed.href);
+      const urlDuplicate=working.some(item=>{if(item.url){try{return normalizeHttpUrl(item.url)===urlKey;}catch{return false;}}return item.source.toLocaleLowerCase()===parsed.hostname.toLocaleLowerCase()&&item.name.toLocaleLowerCase()===filename.toLocaleLowerCase();});
       const nameConflict=working.some(item=>item.name.toLocaleLowerCase()===filename.toLocaleLowerCase());
       if((urlDuplicate||nameConflict)&&strategy==="skip"){skipped+=1;return;}
       if(urlDuplicate||nameConflict){filename=uniqueDownloadName(filename,working);renamed+=1;}
-      const item:DownloadItem={id:String(Date.now())+"-"+index+"-"+Math.random().toString(36).slice(2,7),name:filename,kind:kindForFilename(filename),size:"Awaiting metadata",downloaded:"0 B",progress:0,status:"downloading",source:parsed.hostname,tint:"violet",url:urlKey,addedAt:Date.now(),retryCount:0};
+      const item:DownloadItem={id:createId("download"),name:filename,kind:kindForFilename(filename),size:"Awaiting metadata",downloaded:"0 B",progress:0,status:"downloading",source:parsed.hostname,tint:"violet",url:urlKey,addedAt:Date.now(),retryCount:0};
       additions.push(item);working.unshift(item);
     });
     if(additions.length===0){setToast("No new items added · all links were skipped");return;}
@@ -405,9 +403,11 @@ export default function App() {
             <div className="panel activity-panel"><div className="panel-heading"><div><h2>Recent activity</h2><p>Latest events in your workspace</p></div><button className="text-button" onClick={()=>setPage("history")}>See all <ArrowUpRight size={14}/></button></div><div className="activity-list">{activities.slice(0,3).map(event=><div className="activity-item" key={event.id}><span className={"activity-icon "+(event.kind==="paused"?"blue":event.kind==="removed"?"violet":event.kind==="restored"||event.kind==="resumed"?"success":"success")}><Activity size={15}/></span><div><b>{event.title}</b><span>{event.detail} · {new Date(event.timestamp).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</span></div><i/></div>)}{activities.length===0&&<div className="activity-item"><span className="activity-icon violet"><Activity size={15}/></span><div><b>No activity yet</b><span>Actions in the preview workspace will appear here.</span></div></div>}</div></div>
           </section>
         </>:page==="video"?<VideoGrabber onQueue={(videoUrl,preset,requestedFileName)=>{
-            const parsed=new URL(videoUrl);
+            let normalizedVideoUrl:string;
+            try { normalizedVideoUrl=normalizeHttpUrl(videoUrl); } catch { setToast("Only valid HTTP/HTTPS source URLs can be queued"); return; }
+            const parsed=new URL(normalizedVideoUrl);
             const fileName=uniqueDownloadName(requestedFileName,downloads);
-            const item:DownloadItem={id:String(Date.now()),name:fileName,kind:preset.extension==="m4a"?"audio":"video",size:preset.size.replace(/^≈\s*/,""),downloaded:"0 B",progress:0,status:"queued",source:parsed.hostname,tint:"violet",url:videoUrl,addedAt:Date.now()};
+            const item:DownloadItem={id:createId("download"),name:fileName,kind:preset.extension==="m4a"?"audio":"video",size:preset.size.replace(/^≈\s*/,""),downloaded:"0 B",progress:0,status:"queued",source:parsed.hostname,tint:"violet",url:normalizedVideoUrl,addedAt:Date.now()};
             setDownloads(list=>[item,...list]);recordActivity("queued","Video preview added to download queue",fileName);setSelected(item.id);setSelectedIds([]);setStatusFilter("queued");setSortBy("recent");setPage("downloads");setToast("Added to download queue · preview only");
           }}/>:page==="queues"||page==="scheduler"||page==="torrents"?null:<section className="coming-workspace"><div className="coming-visual"><div className="coming-orbit orbit-one"/><div className="coming-orbit orbit-two"/><div className="coming-core"><img src="/fuze-icon.svg" alt=""/></div><Sparkles size={21} className="spark spark-one"/><Zap size={18} className="spark spark-two"/></div><span className="eyebrow"><i className="eyebrow-pulse"/> FUZE WORKSPACE</span><h2>{current.title}</h2><p>A dedicated workspace for managing peer-to-peer transfers.</p><button className="primary-button" onClick={()=>setModal(true)}><Plus size={16}/>Create new</button></section>}
         <div className="phase5-persistent-workspaces">
