@@ -117,3 +117,8 @@ Phase 9 adds a versioned JSON backup workspace for preferences, download preview
 Phase F8 adds versioned, schema-checked local persistence for download previews, queue definitions, queue assignments/order, preferences, activity, removed items and scheduler rules. Legacy raw JSON values are read for compatibility. See [the Phase F8 guide](docs/PHASE_F8_STATE_PERSISTENCE.md).
 
 **Important:** browser-local persistence preserves frontend preview data only. It does not persist native engine sessions, downloaded bytes, real transfer progress or filesystem state.
+
+
+## Automated Testing Infrastructure
+
+Phase F9 adds Vitest unit tests and runs them in GitHub Actions before the TypeScript and Vite production build. The initial suite covers versioned storage behavior, legacy compatibility and storage failure handling. See [the Phase F9 guide](docs/PHASE_F9_AUTOMATED_TESTING.md).
