@@ -1,0 +1,56 @@
+.scheduler-heading-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+.scheduler-timezone{display:inline-flex;align-items:center;gap:5px;margin-top:8px;color:var(--muted);font-size:7px}
+.scheduler-timezone svg{color:var(--fuze-accent)}
+.scheduler-view-switch{display:flex;align-items:center;gap:3px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--panel-soft)}
+.scheduler-view-switch button{height:29px;display:inline-flex;align-items:center;gap:6px;padding:0 9px;color:var(--muted);border:1px solid transparent;border-radius:6px;background:transparent;font-size:7px;font-weight:800;white-space:nowrap;cursor:pointer}
+.scheduler-view-switch button.active{color:var(--fuze-accent);border-color:rgba(var(--fuze-accent-rgb,124,58,237),.2);background:var(--panel)}
+.scheduler-overlap-banner{display:flex;align-items:flex-start;gap:9px;padding:11px 13px;color:#D9A85F;border:1px solid rgba(217,168,95,.23);border-radius:9px;background:rgba(217,168,95,.06)}
+.scheduler-overlap-banner>svg{flex:0 0 auto;margin-top:1px}
+.scheduler-overlap-banner>span{display:flex;flex-direction:column;gap:4px}
+.scheduler-overlap-banner b{color:var(--text);font-size:8px}
+.scheduler-overlap-banner small{color:var(--muted);font-size:7px;line-height:1.55}
+.scheduler-timeline-panel{min-width:0;overflow:hidden;padding:16px;border:1px solid var(--line);border-radius:13px;background:var(--panel);box-shadow:0 5px 18px rgba(0,0,0,.02)}
+.scheduler-timeline-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+.scheduler-timeline-heading h3{margin:6px 0 4px;color:var(--text);font:800 14px 'Manrope',sans-serif;letter-spacing:-.03em}
+.scheduler-timeline-heading p{margin:0;color:var(--muted);font-size:8px}
+.scheduler-timeline-legend{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:7px;white-space:nowrap}
+.scheduler-timeline-legend i{width:7px;height:7px;border-radius:2px;background:linear-gradient(120deg,#7C3AED,#22D3EE)}
+.scheduler-timeline-scroll{min-width:540px}
+.scheduler-timeline-axis,.scheduler-timeline-day{display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px}
+.scheduler-timeline-axis{height:24px;align-items:start;color:var(--muted);font-size:6px;font-weight:800;letter-spacing:.08em}
+.scheduler-timeline-axis>div{position:relative;height:20px}
+.scheduler-timeline-axis>div>span{position:absolute;top:0;transform:translateX(-50%);font-size:7px;font-weight:600;letter-spacing:0}
+.scheduler-timeline-axis>div>span:first-child{transform:none}
+.scheduler-timeline-axis>div>span:last-child{transform:translateX(-100%)}
+.scheduler-timeline-day{min-height:62px;align-items:stretch;border-top:1px solid var(--line)}
+.scheduler-timeline-day> b{padding-top:9px;color:var(--text);font-size:8px}
+.scheduler-timeline-track{position:relative;min-height:61px;background:repeating-linear-gradient(to right,transparent 0,transparent calc(25% - 1px),var(--line) calc(25% - 1px),var(--line) 25%)}
+.scheduler-timeline-segment{position:absolute;height:16px;overflow:hidden;display:flex;align-items:center;padding:0 6px;color:#F9F7FF;text-align:left;border:1px solid rgba(194,174,255,.25);border-radius:4px;background:linear-gradient(90deg,rgba(124,58,237,.94),rgba(34,211,238,.82));font:700 6px 'DM Sans',sans-serif;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;box-shadow:0 2px 6px rgba(42,32,92,.14)}
+.scheduler-timeline-segment:hover{filter:brightness(1.12);z-index:3}
+.scheduler-timeline-segment.continuation{border-style:dashed;border-color:rgba(34,211,238,.5);background:linear-gradient(90deg,rgba(34,211,238,.72),rgba(124,58,237,.65))}
+.scheduler-timeline-segment.overlap{border-color:rgba(231,163,91,.85);background:linear-gradient(90deg,rgba(171,112,48,.96),rgba(197,143,73,.88))}
+.scheduler-timeline-segment:focus-visible{outline:2px solid var(--fuze-accent);outline-offset:2px;z-index:4}
+.scheduler-timeline-empty{position:absolute;top:21px;left:8px;color:var(--faint);font-size:7px}
+.scheduler-timeline-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px;padding-top:10px;color:var(--muted);border-top:1px solid var(--line);font-size:7px}
+.scheduler-rule-card.has-overlap{border-color:rgba(217,168,95,.38)}
+.scheduler-overlap-tag{display:inline-flex;align-items:center;gap:5px;margin-top:7px;color:#D9A85F;font-size:7px;font-weight:700}
+.scheduler-overnight-note{display:flex;align-items:center;gap:5px;margin-top:10px;color:var(--muted);font-size:7px}
+.scheduler-bandwidth-range{height:4px!important;margin:9px 0 4px;padding:0!important;accent-color:var(--fuze-accent);cursor:pointer}
+.scheduler-bandwidth-presets{display:flex;flex-wrap:wrap;gap:5px;margin:1px 0 8px}
+.scheduler-bandwidth-presets button{min-height:23px;padding:0 6px;color:var(--muted);border:1px solid var(--line);border-radius:5px;background:var(--panel-soft);font-size:6px;font-weight:700;cursor:pointer}
+.scheduler-bandwidth-presets button.active{color:var(--fuze-accent);border-color:rgba(var(--fuze-accent-rgb,124,58,237),.3);background:rgba(var(--fuze-accent-rgb,124,58,237),.07)}
+.scheduler-window-summary{display:flex;align-items:center;gap:7px;margin-top:4px;padding:9px 10px;color:var(--muted);border:1px solid var(--line);border-radius:7px;background:var(--panel-soft);font-size:7px}
+.scheduler-window-summary svg{color:var(--fuze-accent)}
+.scheduler-window-summary span{flex:1}
+.scheduler-window-summary b{color:var(--text);font-size:7px}
+@media(max-width:900px){.scheduler-heading-actions{justify-content:flex-start}.scheduler-main-heading{align-items:flex-start}}
+@media(max-width:650px){
+  .scheduler-heading-actions{width:100%;justify-content:space-between}
+  .scheduler-view-switch{flex:1}
+  .scheduler-view-switch button{flex:1;justify-content:center;padding:0 6px}
+  .scheduler-timeline-panel{padding:12px}
+  .scheduler-timeline-foot{align-items:flex-start;flex-direction:column}
+  .scheduler-window-summary{align-items:flex-start;flex-wrap:wrap}
+  .scheduler-window-summary b{width:100%}
+}
+@media(prefers-reduced-motion:reduce){.scheduler-view-switch button,.scheduler-timeline-segment{transition:none!important}}
