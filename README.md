@@ -24,3 +24,8 @@ Phase 1 establishes the shared FUZE visual foundation in `src/styles/tokens.css`
 ## Dashboard and download management
 
 Phase 2 adds status filters, sorting, search, per-item controls, multi-selection and bulk actions to the local preview download library. See [the Phase 2 dashboard guide](docs/PHASE_2_DASHBOARD_DOWNLOADS.md) for the interaction and demo-data boundaries.
+
+
+## Advanced download details
+
+Phase 3 adds a dedicated details workspace for each download, with an animated adaptive speedometer, per-connection progress breakdown, per-download throughput history, ETA and source/destination metadata. See [the Phase 3 details guide](docs/PHASE_3_DOWNLOAD_DETAILS.md) for the sample-data boundary and engine integration requirements.
