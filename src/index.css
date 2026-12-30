@@ -877,9 +877,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   flex:0 1 auto;
   overflow:visible;
 }
-.gauge-needle{
-  transform-origin:115px 126px;
-}
 .gauge-label{
   fill:var(--muted);
   font:9px 'DM Sans',sans-serif;
@@ -925,7 +922,4 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(max-width:720px){
   .gauge-wrap{max-width:250px}
   .gauge-svg{width:min(100%,220px)}
-}
-@media(prefers-reduced-motion:reduce){
-  .gauge-needle{transition:none!important}
 }
