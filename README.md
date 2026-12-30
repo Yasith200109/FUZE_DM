@@ -29,3 +29,10 @@ Phase 2 adds status filters, sorting, search, per-item controls, multi-selection
 ## Advanced download details
 
 Phase 3 adds a dedicated details workspace for each download, with an animated adaptive speedometer, per-connection progress breakdown, per-download throughput history, ETA and source/destination metadata. See [the Phase 3 details guide](docs/PHASE_3_DOWNLOAD_DETAILS.md) for the sample-data boundary and engine integration requirements.
+
+
+## Add URL and Video Grabber
+
+Phase 4 introduces an enhanced direct-link dialog with HTTP/HTTPS validation, source-host preview and an editable sanitized filename, plus a dedicated Video Grabber workspace with selectable resolution/audio presets and MP4/WebM output choices. See [the Phase 4 guide](docs/PHASE_4_ADD_URL_VIDEO_GRABBER.md) for interaction details and the engine boundary.
+
+**Important:** these are frontend preview workflows. Add URL only inserts an item into local React state; it does not request the remote file or start a transfer. Video Grabber validates URL syntax and displays illustrative quality profiles; it does not contact media sites, inspect streams, extract media or bypass platform restrictions. Real metadata, format availability, file-size estimates, clipboard access and queue execution require the typed native-engine integration.
