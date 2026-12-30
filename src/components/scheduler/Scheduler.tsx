@@ -251,7 +251,7 @@ export function Scheduler({ queues }: SchedulerProps) {
           </div>
           <div className="scheduler-preview-note"><X size={13} /> Rules are stored in local UI state. No background timer or native scheduler is running.</div>
         </aside>
-      </div>
+      </div>}
 
       {editorOpen ? (
         <div className="scheduler-editor-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { setEditingId(null); setEditorOpen(false); setDraft(blankDraft(queues[0] ?? "Standard Queue")); setError(""); } }}>
