@@ -1,4 +1,4 @@
-import { useMemo, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
+import { useEffect, useMemo, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import { ArrowDown, ArrowUp, Check, Clock3, GripVertical, Layers3, Pause, Play, Plus, Settings2, Zap } from "lucide-react";
 import "./queue-f3.css";
 import { readPersisted, writePersisted } from "../../lib/persistence";
