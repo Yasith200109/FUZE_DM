@@ -2,6 +2,13 @@
 
 Cross-platform desktop download-manager frontend using React, TypeScript, Vite and Tauri.
 
+
+## Dedicated Library and Completed Workspaces
+
+Phase F1 adds dedicated Library and Completed destinations with status filters, file/source search, sorting, download-detail navigation, responsive empty states and list-removal actions. See the [Phase F1 guide](docs/PHASE_F1_LIBRARY_COMPLETED_WORKSPACES.md) for the manual verification steps and preview-state boundary.
+
+**Important:** these workspaces organize the existing local preview records. They do not scan or manipulate real files on disk; native file operations and live completion events require the Tauri engine.
+
 ## Development
 
 - npm install
