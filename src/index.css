@@ -852,3 +852,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .settings-content-footer .fuze-button{align-self:flex-end}
 }
 @media(prefers-reduced-motion:reduce){.settings-nav-item,.preference-switch,.preference-switch>span{transition:none!important}}
+
+.status-pill.failed{color:#E08B8B;background:rgba(224,139,139,.1)}
+.f2-detail-failure{display:flex;align-items:center;gap:11px;margin-bottom:14px;padding:12px 14px;color:#E08B8B;border:1px solid rgba(224,139,139,.22);border-radius:10px;background:rgba(224,139,139,.055)}
+.f2-detail-failure>div{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}.f2-detail-failure b{color:var(--text);font-size:10px}.f2-detail-failure span{color:var(--muted);font-size:8px;line-height:1.5}.f2-detail-failure small{flex:0 0 auto;font-size:7px;font-weight:800}.f2-properties-panel{margin-top:14px;padding:17px}.f2-properties-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;margin-top:10px}.f2-properties-grid>div{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 0;border-bottom:1px solid var(--line)}.f2-properties-grid>div>span{color:var(--muted);font-size:8px}.f2-properties-grid>div>b{overflow-wrap:anywhere;color:var(--text);font-size:9px;font-weight:650;line-height:1.5}@media(max-width:620px){.f2-properties-grid{grid-template-columns:1fr}.f2-detail-failure{align-items:flex-start}.f2-detail-failure small{display:none}}
