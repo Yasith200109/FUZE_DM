@@ -17,7 +17,7 @@ export type DownloadDetailsRecord = {
   size: string;
   downloaded: string;
   progress: number;
-  status: "downloading" | "paused" | "completed" | "failed";
+  status: "downloading" | "queued" | "paused" | "completed" | "failed";
   source: string;
   tint: string;
   url?: string;
@@ -43,7 +43,7 @@ type ConnectionSample = {
   received: number;
   total: number;
   speed: number;
-  state: "active" | "paused" | "complete";
+  state: "active" | "queued" | "paused" | "complete";
 };
 
 const previewHistory = [
@@ -92,7 +92,7 @@ function createConnections(download: DownloadDetailsRecord, speed: number): Conn
   const totalBytes = bytesFromSize(download.size);
   return connectionShares.map((share, index) => {
     const progress = Math.max(0, Math.min(100, download.progress + connectionOffsets[index]));
-    const state = download.status === "completed" ? "complete" : download.status === "paused" ? "paused" : "active";
+    const state = download.status === "completed" ? "complete" : download.status === "paused" ? "paused" : download.status === "queued" ? "queued" : "active";
     const connectionTotal = totalBytes / connectionShares.length;
     return {
       id: index + 1,
@@ -244,7 +244,7 @@ export function DownloadDetails({ download, onBack, onToggle, onRetry, onRemove 
   const totalBytes = bytesFromSize(download.size);
   const downloadedBytes = bytesFromSize(download.downloaded);
   const remainingBytes = Math.max(0, totalBytes - downloadedBytes);
-  const eta = download.status === "completed" ? "Completed" : download.status === "failed" ? "Retry required" : download.status === "paused" ? "Paused" : previewSpeed > 0 ? formatEta(remainingBytes / (previewSpeed * 1024 * 1024)) : "Waiting for data";
+  const eta = download.status === "completed" ? "Completed" : download.status === "failed" ? "Retry required" : download.status === "queued" ? "Queued" : download.status === "paused" ? "Paused" : previewSpeed > 0 ? formatEta(remainingBytes / (previewSpeed * 1024 * 1024)) : "Waiting for data";
   const connections = useMemo(() => createConnections(download, previewSpeed), [download, previewSpeed]);
   const destination = "~/Downloads/" + download.name;
 
@@ -261,7 +261,7 @@ export function DownloadDetails({ download, onBack, onToggle, onRetry, onRemove 
           <StatusBadge status={download.status} />
         </div>
         <div className="detail-action-row">
-          <Button variant="primary" leadingIcon={download.status === "failed" ? <RotateCcw size={16}/> : download.status === "downloading" ? <Pause size={16} /> : <Play size={16} />} disabled={download.status === "completed"} onClick={download.status === "failed" ? onRetry : onToggle}>{download.status === "failed" ? "Retry download" : download.status === "downloading" ? "Pause download" : download.status === "paused" ? "Resume download" : "Completed"}</Button>
+          <Button variant="primary" leadingIcon={download.status === "failed" ? <RotateCcw size={16}/> : download.status === "downloading" ? <Pause size={16} /> : <Play size={16} />} disabled={download.status === "completed"} onClick={download.status === "failed" ? onRetry : onToggle}>{download.status === "failed" ? "Retry download" : download.status === "downloading" ? "Pause download" : download.status === "queued" ? "Start download" : download.status === "paused" ? "Resume download" : "Completed"}</Button>
           <Button variant="secondary" leadingIcon={<FolderOpen size={15} />} disabled title="Folder access will be connected to the desktop engine">Show in folder</Button>
           <Button variant="secondary" leadingIcon={<Trash2 size={15} />} onClick={onRemove}>Remove from list</Button>
         </div>
