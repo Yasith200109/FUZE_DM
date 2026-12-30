@@ -91,7 +91,7 @@ export function AddDownloadDialog({ onClose, onAdd }: AddDownloadDialogProps) {
             <input id="download-filename" className="phase4-filename-input" value={fileName} onChange={event => { setFileName(event.target.value); setNameEdited(true); setError(""); }} placeholder="Your file name" maxLength={180} />
           </div>
           {parsedUrl ? (
-            <div className="phase4-source-preview">
+            <div className="phase4-source-preview" id="download-url-hint">
               <span className="phase4-preview-icon"><CheckCircle2 size={15} /></span>
               <span><b>{parsedUrl.hostname}</b><small>URL format looks valid · source details are not fetched in preview mode</small></span>
             </div>
