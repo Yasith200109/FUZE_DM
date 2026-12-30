@@ -18,8 +18,9 @@ import { Scheduler } from "./components/scheduler/Scheduler";
 import { APP_DEFAULT_PREFERENCES, SettingsWorkspace, type AppPreferences } from "./components/settings/SettingsWorkspace";
 import { TorrentManager } from "./components/torrents/TorrentManager";
 import { HistoryWorkspace, type ActivityRecord, type RemovedHistoryDownload } from "./components/history/HistoryWorkspace";
+import { BackupWorkspace, type BackupPayload } from "./components/backup/BackupWorkspace";
 
-type PageKey = "overview" | "downloads" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "history" | "settings";
+type PageKey = "overview" | "downloads" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "history" | "backup" | "settings";
 type DownloadStatus = "downloading" | "paused" | "completed";
 type DownloadFilter = "all" | DownloadStatus;
 type DownloadSort = "recent" | "name" | "size" | "progress";
@@ -48,6 +49,7 @@ const meta: Record<PageKey,{title:string;subtitle:string}> = {
   torrents:{title:"Torrents",subtitle:"Manage peer-to-peer transfers in one workspace."},
   completed:{title:"Completed",subtitle:"Your finished downloads, ready when you are."},
   history:{title:"History & Library",subtitle:"Review activity and manage recently removed preview items."},
+  backup:{title:"Backup & Restore",subtitle:"Export your FUZE workspace or restore a validated backup."},
   settings:{title:"Settings",subtitle:"Fine-tune the app, transfer defaults and desktop preferences."}
 };
 const groups:{title:string;items:NavLink[]}[] = [
@@ -61,7 +63,8 @@ const groups:{title:string;items:NavLink[]}[] = [
     {key:"scheduler",label:"Scheduler",icon:CalendarClock},
     {key:"torrents",label:"Torrents",icon:Globe2},
     {key:"completed",label:"Completed",icon:CheckCircle2},
-    {key:"history",label:"History",icon:HistoryIcon}
+    {key:"history",label:"History",icon:HistoryIcon},
+    {key:"backup",label:"Backup & Restore",icon:HardDrive}
   ]}
 ];
 
@@ -269,7 +272,7 @@ export default function App() {
       <div className="content-scroll">
         {page!=="details"&&<div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions">{page==="overview"&&<Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button>}{(page==="overview"||page==="downloads"||page==="completed")&&<Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button>}</div></div>}
 
-        {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage("downloads")} onToggle={()=>toggle(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage("downloads");}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="settings"?<SettingsWorkspace preferences={preferences} onChange={changes=>setPreferences(current=>({...current,...changes}))} onReset={()=>{setPreferences({...APP_DEFAULT_PREFERENCES});setToast("Preferences restored to defaults");}} onToast={setToast}/>:page==="history"?<HistoryWorkspace downloads={downloads} removedDownloads={removedDownloads} events={activities} onRemove={removeDownload} onRestore={restoreDownload} onClearEvents={()=>{setActivities([]);setToast("Activity history cleared");}} onClearRemoved={()=>{setRemovedDownloads([]);setToast("Recently removed list cleared");}}/>:page==="overview"||page==="downloads"||page==="completed"?<>
+        {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage("downloads")} onToggle={()=>toggle(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage("downloads");}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="settings"?<SettingsWorkspace preferences={preferences} onChange={changes=>setPreferences(current=>({...current,...changes}))} onReset={()=>{setPreferences({...APP_DEFAULT_PREFERENCES});setToast("Preferences restored to defaults");}} onToast={setToast}/>:page==="backup"?<BackupWorkspace preferences={preferences} downloads={downloads} activities={activities} removedDownloads={removedDownloads} queues={queues} onImport={(payload:BackupPayload)=>{setPreferences({...APP_DEFAULT_PREFERENCES,...payload.data.preferences} as AppPreferences);setDownloads(payload.data.downloads as DownloadItem[]);setActivities(payload.data.activities as ActivityRecord[]);setRemovedDownloads(payload.data.removedDownloads as RemovedHistoryDownload[]);setQueues(payload.data.queues as QueueRecord[]);setSelected("");setSelectedIds([]);setToast("Backup restored to this preview workspace");}} onToast={setToast}/>:page==="history"?<HistoryWorkspace downloads={downloads} removedDownloads={removedDownloads} events={activities} onRemove={removeDownload} onRestore={restoreDownload} onClearEvents={()=>{setActivities([]);setToast("Activity history cleared");}} onClearRemoved={()=>{setRemovedDownloads([]);setToast("Recently removed list cleared");}}/>:page==="overview"||page==="downloads"||page==="completed"?<>
           <section className="metrics-grid" aria-label="Download library summary">
             <div className="metric-card"><div className="metric-top"><span>Active downloads</span><span className="metric-icon purple"><CloudDownload size={17}/></span></div><div className="metric-value">{String(active).padStart(2,"0")}<small> / {String(downloads.length).padStart(2,"0")}</small></div><div className="metric-foot"><b className="metric-positive">{active} running</b><span>Current library</span></div></div>
             <div className="metric-card"><div className="metric-top"><span>Paused</span><span className="metric-icon cyan"><Pause size={17}/></span></div><div className="metric-value">{String(paused).padStart(2,"0")}</div><div className="metric-foot"><span>Waiting to resume</span><span>Manual control</span></div></div>

@@ -64,3 +64,10 @@ Phase 7 introduces a categorized Preferences workspace for General, Appearance, 
 Phase 8 adds a History workspace with Library, Activity and Recently removed views. It includes library search and status filters, multi-select removal, restore actions, activity type/date filters, and a live Recent activity overview panel. Activity records and the recently removed preview list are saved in browser local storage. See the [Phase 8 guide](docs/PHASE_8_HISTORY_ACTIVITY_LIBRARY.md) for the manual verification checklist and data boundaries.
 
 **Important:** this is a local frontend preview history. It does not index the filesystem, move or delete actual files, reveal files in the OS file manager, or receive confirmed native transfer events. The current downloads list remains in-memory preview state; only activity and recently removed entries are locally persisted.
+
+
+## Import, Export, Backup and Restore
+
+Phase 9 adds a versioned JSON backup workspace for preferences, download preview records, activity, recently removed records and queue definitions. Imports are schema-validated and capped at 10 MB before replacing local preview state. See [the Phase 9 guide](docs/PHASE_9_IMPORT_EXPORT_BACKUP.md).
+
+**Important:** backups do not contain actual downloaded file bytes, native engine tasks, scheduler rules, torrent session state or OS-level settings. No remote upload occurs. Native backup storage and migrations remain part of the Rust/Tauri integration.
