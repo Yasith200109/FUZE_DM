@@ -136,3 +136,10 @@ Phase F10 adds an application-level recovery boundary, guarded root mounting and
 Phase F11 adds typed engine status, capability, download, and event contracts plus a transport-neutral adapter and a Tauri v2 transport. Browser mode remains explicitly unavailable and rejects native transfer actions. See [the Phase F11 guide](docs/PHASE_F11_NATIVE_ADAPTER_CONTRACTS.md).
 
 **Important:** command/event identifiers are a proposed handoff contract and must be confirmed with the Rust implementation. This frontend branch contains no native engine commands or actual transfer execution.
+
+
+## Production Polish & Frontend Completion
+
+Phase F12 completes the frontend hardening pass with collision-resistant IDs, strict HTTP/HTTPS URL normalization, safe JSON export handling and production document metadata. See [the Phase F12 guide](docs/PHASE_F12_PRODUCTION_POLISH.md).
+
+**Important:** this completes the frontend code track, not the native transfer engine. Browser-local preview behavior stays clearly separated from the Tauri/Rust implementation.
