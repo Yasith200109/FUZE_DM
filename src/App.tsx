@@ -106,7 +106,7 @@ export default function App() {
   const current=meta[page];
   return <div className="app-shell">
     <aside className="sidebar">
-      <div className="brand-row"><img className="brand-mark" src="/fuze-icon.svg" alt="FUZE"/><div className="brand-copy"><b>FUZE</b><small>DOWNLOAD MANAGER</small></div><button className="icon-button sidebar-collapse" aria-label="Collapse sidebar"><ChevronDown size={15}/></button></div>
+      <div className="brand-row"><img className="brand-logo" src={theme==="dark"?"/fuze-logo-light-text.svg":"/fuze-logo-dark-text.svg"} alt="FUZE"/></div>
       <button className="new-download-button" onClick={()=>setModal(true)}><Plus size={17} strokeWidth={2.5}/><span>New download</span><kbd>⌘ N</kbd></button>
       <nav className="side-nav">{groups.map(group=><div className="nav-group" key={group.title}><div className="nav-group-label">{group.title}</div>{group.items.map(item=>{const Icon=item.icon;return <button key={item.key} className={"nav-item "+(page===item.key?"active":"")} onClick={()=>setPage(item.key)}><Icon size={17} strokeWidth={1.8}/><span>{item.label}</span>{item.key==="downloads"&&<small className="nav-count">{downloads.length}</small>}{item.tag&&<small className="nav-tag">{item.tag}</small>}</button>;})}</div>)}</nav>
       <div className="sidebar-spacer"/>
