@@ -10,6 +10,9 @@
 - Uses the shared export helper for Backup & Restore and Diagnostics.
 - Adds referrer and color-scheme document metadata.
 - Adds unit tests for ID generation and URL normalization.
+- Upgrades Vite to 6.4.6, Vitest to 5.1.2 and jsdom to 31.3.0 to clear reported security advisories.
+- Upgrades Recharts to maintained v3.11.3 and validates the chart usage with the production build.
+- Adds a CI dependency-audit report and fails the pipeline on high or critical dependency advisories.
 
 ## Runtime verification checklist
 
@@ -26,4 +29,4 @@ F12 closes the frontend implementation hardening track through shared contracts,
 
 ## Manual QA status
 
-GitHub CI verifies tests and the TypeScript/Vite build. Full in-browser visual QA, Windows WebView testing, screen-reader verification and actual Tauri command/event integration have not been performed by this code-editing workflow.
+GitHub CI verifies dependency audit policy, tests and the TypeScript/Vite build. Full in-browser visual QA, Windows WebView testing, screen-reader verification and actual Tauri command/event integration have not been performed by this code-editing workflow.
