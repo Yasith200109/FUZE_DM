@@ -73,6 +73,12 @@ Phase 6 adds a dedicated peer-to-peer workspace with local magnet URI / direct .
 **Important:** the torrent list and swarm figures are sample frontend state. Magnet links are parsed locally for their BitTorrent info hash and tracker-entry count; direct .torrent links are checked for URL shape only. FUZE does not contact trackers or DHT nodes, retrieve metadata, connect to peers, read torrent files, transfer pieces or seed payloads until the native BitTorrent engine is integrated.
 
 
+## Torrent UX Polish
+
+Phase F4 expands the Torrent inspector with Overview, Files, Peers and Trackers tabs, selective file priorities for bundled preview manifests, per-torrent seeding preferences, separate Queued/Error filters and local preview persistence. See [the Phase F4 guide](docs/PHASE_F4_TORRENT_UX_POLISH.md) for the manual checklist and engine boundary.
+
+**Important:** file manifests and peer snapshots are illustrative sample fixtures; newly added torrents remain metadata-pending. Tracker entries are numbered placeholders and are not contacted. File selection, seeding ratio targets and upload caps are local preview settings only. A native BitTorrent engine is still required for metadata retrieval, piece selection, peer connections, tracker/DHT activity and bandwidth enforcement.
+
 ## Advanced Settings and Preferences
 
 Phase 7 introduces a categorized Preferences workspace for General, Appearance, Downloads, Network, Notifications, Privacy & Safety and Updates. Theme/accent color, compact layout, destination path, transfer limits, notification choices and other preferences are stored locally in the browser preview. See [the Phase 7 guide](docs/PHASE_7_ADVANCED_SETTINGS.md) for saved settings and native-integration boundaries.
