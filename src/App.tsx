@@ -153,9 +153,9 @@ export default function App() {
   const [sortBy,setSortBy]=useState<DownloadSort>("recent");
   const [selectedIds,setSelectedIds]=useState<string[]>([]);
   const [queues,setQueues]=useState<QueueRecord[]>([
-    {id:"priority",name:"Priority Queue",maxConnections:8,enabled:true,tint:"violet"},
-    {id:"standard",name:"Standard Queue",maxConnections:4,enabled:true,tint:"cyan"},
-    {id:"media",name:"Media Queue",maxConnections:2,enabled:false,tint:"blue"}
+    {id:"priority",name:"Priority Queue",maxConnections:8,enabled:true,tint:"violet",priority:"urgent",maxBandwidthMbps:0},
+    {id:"standard",name:"Standard Queue",maxConnections:4,enabled:true,tint:"cyan",priority:"normal",maxBandwidthMbps:0},
+    {id:"media",name:"Media Queue",maxConnections:2,enabled:false,tint:"blue",priority:"low",maxBandwidthMbps:12}
   ]);
 
   useEffect(()=>{
