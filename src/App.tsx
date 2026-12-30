@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, ArrowUpDown, Bell, CalendarClock,
-  Check, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, CloudDownload,
+  CheckCircle2, ChevronDown, ChevronRight, CircleHelp, CloudDownload,
   FileArchive, FileAudio, FileImage, FileVideo, FolderOpen, Gauge, Globe2,
   HardDrive, Layers3, LayoutDashboard, ListFilter, Magnet, Moon, MoreHorizontal,
   Pause, Play, Plus, Search, Settings, ShieldCheck, Sun, Wifi, X, Zap, Sparkles,
@@ -117,7 +117,7 @@ export default function App() {
     if(sortBy==="progress") items=[...items].sort((a,b)=>b.progress-a.progress);
     return items;
   },[downloads,search,statusFilter,sortBy,page]);
-  const displayDownloads=page==="overview"?filtered.slice(0,4):filtered;
+  const displayDownloads=page==="overview"?(expanded?filtered:filtered.slice(0,4)):filtered;
   const selectedVisibleCount=displayDownloads.filter(d=>selectedIds.includes(d.id)).length;
   const allVisibleSelected=displayDownloads.length>0&&selectedVisibleCount===displayDownloads.length;
   const pausableSelected=downloads.filter(d=>selectedIds.includes(d.id)&&d.status==="downloading").length;
@@ -187,7 +187,7 @@ export default function App() {
       <header className="topbar">
         <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14}/><b>{current.title}</b></div>
         <div className="topbar-actions">
-          <label className="search-box"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search downloads…"/><kbd>⌘ K</kbd></label>
+          <label className="search-box"><Search size={16}/><input aria-label="Search downloads" value={search} onChange={e=>{setSearch(e.target.value);setSelectedIds([]);}} placeholder="Search downloads…"/><kbd>⌘ K</kbd></label>
           <IconButton className="theme-button" title="Toggle theme" aria-label="Toggle theme" onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun size={17}/>:<Moon size={17}/>}</IconButton>
           <IconButton className="notification-button" title="Notifications" aria-label="Notifications" onClick={()=>setToast("You're all caught up")}><Bell size={17}/><i/></IconButton>
           <button className="help-button" onClick={()=>setToast("Help center coming soon")}><CircleHelp size={16}/><span>Help</span></button>
@@ -219,7 +219,7 @@ export default function App() {
                 </div>
                 <label className="sort-control"><span>Sort by</span><span className="sort-select-wrap"><ArrowUpDown size={14}/><select aria-label="Sort downloads" value={sortBy} onChange={e=>{setSortBy(e.target.value as DownloadSort);setSelectedIds([]);}}><option value="recent">Recently added</option><option value="name">Name A–Z</option><option value="size">Largest first</option><option value="progress">Progress</option></select><ChevronDown size={13}/></span></label>
               </div>}
-              {page==="downloads"&&selectedIds.length>0&&<div className="bulk-toolbar" role="toolbar" aria-label="Bulk download actions">
+              {selectedIds.length>0&&<div className="bulk-toolbar" role="toolbar" aria-label="Bulk download actions">
                 <span className="bulk-selection"><b>{selectedIds.length}</b> selected</span>
                 <div className="bulk-actions">
                   {pausableSelected>0&&<Button variant="secondary" size="sm" leadingIcon={<Pause size={14}/>} onClick={pauseSelected}>Pause</Button>}
