@@ -16,6 +16,13 @@ Phase F2 adds a single/batch URL intake flow, pre-add validation and review, dup
 
 **Important:** URL checks are local syntax and preview-record comparisons only. No remote metadata request or download is made. Retry controls update preview state; real HTTP retries/resume and filesystem overwrite handling require the native engine.
 
+
+## Queue and Scheduler UX
+
+Phase F3 adds drag-and-drop queue reordering with accessible move controls, queue priority and bandwidth policies, a weekly 24-hour scheduler timeline, overnight-window visualization, overlap warnings, bandwidth presets and local schedule persistence. See the [Phase F3 guide](docs/PHASE_F3_QUEUE_SCHEDULER_UX.md) for the manual verification checklist.
+
+**Important:** Queue policies and ordering are local preview configuration. Scheduler rules persist in browser local storage but do not execute in the background. Native transfer priority, bandwidth enforcement, schedule execution and OS-level scheduling require the Tauri engine.
+
 ## Development
 
 - npm install
