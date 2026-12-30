@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { Button, IconButton } from "../ui";
 import "./torrent-f4.css";
+import { createId } from "../../lib/ids";
 
 export type TorrentStatus = "downloading" | "seeding" | "paused" | "completed" | "queued" | "error";
 type TorrentFilter = "all" | "downloading" | "queued" | "seeding" | "paused" | "completed" | "error";
@@ -367,7 +368,7 @@ export function TorrentManager({ onToast }: TorrentManagerProps) {
       return;
     }
     const record: TorrentRecord = {
-      id: "torrent-" + Date.now(),
+      id: createId("torrent"),
       name: parsed.name,
       infoHash: parsed.infoHash,
       size: "Metadata pending",
