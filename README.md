@@ -122,3 +122,10 @@ Phase F8 adds versioned, schema-checked local persistence for download previews,
 ## Automated Testing Infrastructure
 
 Phase F9 adds Vitest unit tests and runs them in GitHub Actions before the TypeScript and Vite production build. The initial suite covers versioned storage behavior, legacy compatibility and storage failure handling. See [the Phase F9 guide](docs/PHASE_F9_AUTOMATED_TESTING.md).
+
+
+## UI Reliability & QA Hardening
+
+Phase F10 adds an application-level recovery boundary, guarded root mounting and strict backup import validation for record shapes, unique IDs, safe URLs, numeric ranges and collection limits. The automated suite now covers backup validation and the recovery boundary. See [the Phase F10 guide](docs/PHASE_F10_UI_RELIABILITY_QA.md).
+
+**Important:** CI does not replace hands-on browser, viewport, keyboard and assistive-technology checks; the manual F10 checklist remains to be run.
