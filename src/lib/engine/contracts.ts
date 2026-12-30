@@ -56,9 +56,9 @@ export interface EngineErrorEvent {
 }
 
 export interface EngineEventMap {
-  "engine.event.progress": EngineProgressEvent;
-  "engine.event.state": EngineStateEvent;
-  "engine.event.error": EngineErrorEvent;
+  "engine:progress": EngineProgressEvent;
+  "engine:state": EngineStateEvent;
+  "engine:error": EngineErrorEvent;
 }
 
 export type EngineEventName = keyof EngineEventMap;
@@ -81,11 +81,11 @@ export interface EngineAdapter {
 }
 
 export const ENGINE_COMMANDS = {
-  getStatus: "engine.get_status",
-  startDownload: "download.start",
-  pauseDownload: "download.pause",
-  resumeDownload: "download.resume",
-  cancelDownload: "download.cancel",
+  getStatus: "get_status",
+  startDownload: "start_download",
+  pauseDownload: "pause_download",
+  resumeDownload: "resume_download",
+  cancelDownload: "cancel_download",
   addTorrent: "torrent.add",
   setTorrentFilePriority: "torrent.set_file_priority",
   inspectMedia: "media.inspect",
@@ -95,9 +95,9 @@ export const ENGINE_COMMANDS = {
 } as const;
 
 export const ENGINE_EVENTS: readonly EngineEventName[] = [
-  "engine.event.progress",
-  "engine.event.state",
-  "engine.event.error"
+  "engine:progress",
+  "engine:state",
+  "engine:error"
 ];
 
 export const NO_ENGINE_CAPABILITIES: EngineCapabilities = {

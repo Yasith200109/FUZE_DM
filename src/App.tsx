@@ -23,14 +23,15 @@ import { BackupWorkspace, type BackupPayload } from "./components/backup/BackupW
 import { readPersisted, writePersisted } from "./lib/persistence";
 import { createId } from "./lib/ids";
 import { normalizeHttpUrl } from "./lib/urls";
-import { clampGaugeSpeed, getGaugeNeedleTip, getGaugeProgress, getGaugeTickAngle } from "./lib/speed-gauge";
+import { getGaugeNeedleTip, getGaugeTickAngle, getScaleForSpeed } from "./lib/speed-gauge";
+import { isNativeRuntime, toMegabytes, useNativeDownloads, type LiveTransfer, type NativeDownload } from "./lib/native-downloads";
 
 type PageKey = "overview" | "downloads" | "library" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "history" | "backup" | "settings";
 type DownloadStatus = "downloading" | "queued" | "paused" | "completed" | "failed";
 type DownloadFilter = "all" | DownloadStatus;
 type DownloadSort = "recent" | "name" | "size" | "progress";
 type FileKind = "video" | "archive" | "image" | "audio" | "file";
-type DownloadItem = { id: string; name: string; kind: FileKind; size: string; downloaded: string; progress: number; status: DownloadStatus; source: string; tint: string; url?: string; addedAt?: number; retryCount?: number; errorMessage?: string; destination?: string };
+type DownloadItem = { id: string; name: string; kind: FileKind; size: string; downloaded: string; progress: number; status: DownloadStatus; source: string; tint: string; url?: string; addedAt?: number; retryCount?: number; errorMessage?: string; destination?: string; live?: LiveTransfer };
 type NavLink = { key: PageKey; label: string; icon: LucideIcon; tag?: string; count?: string };
 
 const seed: DownloadItem[] = [
@@ -152,15 +153,43 @@ function kindForFilename(filename: string): FileKind {
   return /\.(zip|rar|7z|tar|gz)$/i.test(filename) ? "archive" : /\.(m4a|mp3|wav|flac|aac|ogg)$/i.test(filename) ? "audio" : /\.(mp4|mkv|mov|webm|avi)$/i.test(filename) ? "video" : /\.(png|jpg|jpeg|webp|gif|svg)$/i.test(filename) ? "image" : "file";
 }
 
+function formatSize(bytes: number): string {
+  if (bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const power = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  return (bytes / 1024 ** power).toFixed(power === 0 ? 0 : 2) + " " + units[power];
+}
+
+function fromEngine(record: NativeDownload): DownloadItem {
+  let source = record.url;
+  try { source = new URL(record.url).hostname; } catch { /* keep the raw URL */ }
+  const total = record.totalBytes;
+  return {
+    id: record.id, name: record.fileName, kind: kindForFilename(record.fileName), tint: "violet", source, url: record.url,
+    size: total === null ? "Unknown size" : formatSize(total),
+    downloaded: formatSize(record.receivedBytes),
+    progress: record.state === "completed" ? 100 : total ? Math.floor(record.receivedBytes / total * 100) : 0,
+    status: record.state === "cancelled" ? "paused" : record.state,
+    addedAt: record.addedAt, errorMessage: record.message ?? undefined,
+    destination: record.destination + (record.destination.includes("\\") ? "\\" : "/") + record.fileName,
+    live: record.live
+  };
+}
+
+const modKey = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+
 function FileGlyph({kind,tint}:{kind:FileKind;tint:string}) {
   const props={size:19,strokeWidth:1.8};
   const glyph=kind==="video"?<FileVideo {...props}/>:kind==="archive"?<FileArchive {...props}/>:kind==="image"?<FileImage {...props}/>:kind==="audio"?<FileAudio {...props}/>:<FolderOpen {...props}/>;
   return <span className={"file-glyph "+tint}>{glyph}</span>;
 }
 
-function SpeedGauge({speed=18.42}:{speed?:number}) {
-  const safeSpeed = clampGaugeSpeed(speed);
-  const progress = getGaugeProgress(safeSpeed);
+function SpeedGauge({speed,live}:{speed:number;live:boolean}) {
+  const safeSpeed = Number.isFinite(speed) ? Math.max(0, speed) : 0;
+  const [scale,setScale] = useState(()=>getScaleForSpeed(safeSpeed));
+  // Hysteresis: rescale only when the needle nears the end or falls far back, so it does not flicker.
+  useEffect(()=>{setScale(current=>safeSpeed>current*0.92||(safeSpeed<current*0.25&&current>10)?getScaleForSpeed(safeSpeed):current);},[safeSpeed]);
+  const progress = Math.min(1, safeSpeed / scale);
   const needleTip = getGaugeNeedleTip(progress, 115, 126, 76);
   const needleHighlight = getGaugeNeedleTip(progress, 115, 126, 58);
 
@@ -169,7 +198,7 @@ function SpeedGauge({speed=18.42}:{speed?:number}) {
       viewBox="0 0 230 154"
       className="gauge-svg"
       role="img"
-      aria-label={`Transfer speed ${safeSpeed.toFixed(2)} megabytes per second, on a 0 to 60 megabytes per second scale.`}
+      aria-label={`Transfer speed ${safeSpeed.toFixed(2)} megabytes per second, on a 0 to ${scale} megabytes per second scale.`}
     >
       <defs>
         <linearGradient id="gaugeGradient" x1="0" y1="0" x2="1" y2="0">
@@ -213,16 +242,23 @@ function SpeedGauge({speed=18.42}:{speed?:number}) {
       <circle cx="115" cy="126" r="7" fill="var(--text)"/>
       <circle cx="115" cy="126" r="3" fill="#22D3EE"/>
       <text x="24" y="148" className="gauge-label">0</text>
-      <text x="206" y="148" textAnchor="end" className="gauge-label">60</text>
+      <text x="206" y="148" textAnchor="end" className="gauge-label">{scale}</text>
     </svg>
     <div className="gauge-reading"><strong>{safeSpeed.toFixed(2)}</strong><span>MB/s</span></div>
-    <div className="gauge-caption"><i className="live-dot" aria-hidden="true"/> SPEED PREVIEW</div>
+    <div className="gauge-caption"><i className="live-dot" aria-hidden="true"/> {live ? "LIVE SPEED" : "SPEED PREVIEW"}</div>
   </div>;
 }
 
 export default function App() {
   const [page,setPage]=useState<PageKey>("overview");
-  const [downloads,setDownloads]=useState<DownloadItem[]>(()=>readPersisted("fuze.downloads.v1",seed,isDownloadList));
+  const [previewDownloads,setDownloads]=useState<DownloadItem[]>(()=>readPersisted("fuze.downloads.v1",seed,isDownloadList));
+  const [toast,setToast]=useState("");
+  const native=useNativeDownloads(setToast);
+  const downloads=useMemo(()=>isNativeRuntime?native.items.map(fromEngine):previewDownloads,[native.items,previewDownloads]);
+  const [pendingRemoval,setPendingRemoval]=useState("");
+  const [totalHistory,setTotalHistory]=useState<{time:string;speed:number}[]>([]);
+  const totalSpeed=native.items.reduce((sum,item)=>sum+toMegabytes(item.bytesPerSecond),0);
+  useEffect(()=>{if(isNativeRuntime)setTotalHistory(list=>[...list,{time:new Date().toLocaleTimeString([],{minute:"2-digit",second:"2-digit"}),speed:Math.round(totalSpeed*100)/100}].slice(-120));},[native.items]);
   const [activities,setActivities]=useState<ActivityRecord[]>(()=>readPersisted("fuze.activity.v1",[],isActivityList).slice(0,250));
   const [removedDownloads,setRemovedDownloads]=useState<RemovedHistoryDownload[]>(()=>readPersisted("fuze.removed-downloads.v1",[],isRemovedDownloadList).slice(0,100));
   const [selected,setSelected]=useState("1");
@@ -235,14 +271,14 @@ export default function App() {
   });
   const theme=preferences.theme;
   const setTheme=(value:"dark"|"light")=>setPreferences(current=>({...current,theme:value}));
-  const [toast,setToast]=useState("");
   const [expanded,setExpanded]=useState(false);
   const [statusFilter,setStatusFilter]=useState<DownloadFilter>("all");
   const [sortBy,setSortBy]=useState<DownloadSort>("recent");
   const [selectedIds,setSelectedIds]=useState<string[]>([]);
   const [queues,setQueues]=useState<QueueRecord[]>(()=>readPersisted("fuze.queues.v1",initialQueues,isQueueList));
 
-  useEffect(()=>{ writePersisted("fuze.downloads.v1",downloads); },[downloads]);
+  useEffect(()=>{ if(!isNativeRuntime) writePersisted("fuze.downloads.v1",previewDownloads); },[previewDownloads]);
+  useEffect(()=>{ if(isNativeRuntime) void native.run("set_speed_limit",{bytesPerSecond:Math.round(preferences.downloadLimit*1024*1024)}); },[preferences.downloadLimit,native.run]);
   useEffect(()=>{ writePersisted("fuze.queues.v1",queues); },[queues]);
   useEffect(()=>{
     const root=document.documentElement;
@@ -295,6 +331,11 @@ export default function App() {
   const toggle=(id:string)=>{
     const target=downloads.find(d=>d.id===id);
     if(!target||(target.status!=="downloading"&&target.status!=="paused"&&target.status!=="queued")) return;
+    if(isNativeRuntime){
+      const pause=target.status!=="paused";
+      void native.run(pause?"pause_download":"resume_download",{downloadId:id}).then(ok=>{if(ok)recordActivity(pause?"paused":"resumed",pause?"Download paused":"Download resumed",target.name);});
+      return;
+    }
     setDownloads(list=>list.map(d=>d.id===id?{...d,status:d.status==="downloading"?"paused":"downloading"}:d));
     recordActivity(target.status==="downloading"?"paused":"resumed",target.status==="downloading"?"Download paused":target.status==="queued"?"Queued preview started":"Download resumed",target.name);
     if(target.status==="queued") setStatusFilter("all");
@@ -304,11 +345,13 @@ export default function App() {
   const retryDownload=(id:string)=>{
     const target=downloads.find(item=>item.id===id);
     if(!target||target.status!=="failed")return;
+    if(isNativeRuntime){void native.run("resume_download",{downloadId:id});return;}
     setDownloads(list=>list.map(item=>item.id===id?{...item,status:"downloading",errorMessage:undefined,retryCount:(item.retryCount??0)+1}:item));
     recordActivity("resumed","Download retry requested",target.name);
     setToast("Retry queued in preview · engine not connected");
   };
   const retrySelected=()=>{
+    if(isNativeRuntime){downloads.filter(item=>selectedIds.includes(item.id)&&item.status==="failed").forEach(item=>retryDownload(item.id));setSelectedIds([]);return;}
     const targets=downloads.filter(item=>selectedIds.includes(item.id)&&item.status==="failed");
     targets.forEach(item=>recordActivity("resumed","Download retry requested",item.name));
     setDownloads(list=>list.map(item=>selectedIds.includes(item.id)&&item.status==="failed"?{...item,status:"downloading",errorMessage:undefined,retryCount:(item.retryCount??0)+1}:item));
@@ -316,6 +359,7 @@ export default function App() {
     setToast(targets.length+" retries queued in preview · engine not connected");
   };
   const pauseSelected=()=>{
+    if(isNativeRuntime){downloads.filter(d=>selectedIds.includes(d.id)&&d.status==="downloading").forEach(d=>toggle(d.id));setSelectedIds([]);return;}
     const targets=downloads.filter(d=>selectedIds.includes(d.id)&&d.status==="downloading");
     targets.forEach(d=>recordActivity("paused","Download paused",d.name));
     setDownloads(list=>list.map(d=>selectedIds.includes(d.id)&&d.status==="downloading"?{...d,status:"paused"}:d));
@@ -323,6 +367,7 @@ export default function App() {
     setToast("Selected downloads paused");
   };
   const resumeSelected=()=>{
+    if(isNativeRuntime){downloads.filter(d=>selectedIds.includes(d.id)&&d.status==="paused").forEach(d=>toggle(d.id));setSelectedIds([]);return;}
     const targets=downloads.filter(d=>selectedIds.includes(d.id)&&(d.status==="paused"||d.status==="queued"));
     targets.forEach(d=>recordActivity("resumed","Download started from queue",d.name));
     setDownloads(list=>list.map(d=>selectedIds.includes(d.id)&&(d.status==="paused"||d.status==="queued")?{...d,status:"downloading"}:d));
@@ -330,8 +375,17 @@ export default function App() {
     setSelectedIds([]);
     setToast("Selected preview downloads started");
   };
+  const removeNative=(targets:DownloadItem[])=>{
+    const key=targets.map(item=>item.id).join();
+    if(preferences.confirmBeforeRemove&&targets.some(item=>item.status!=="completed")&&pendingRemoval!==key){setPendingRemoval(key);setToast("Click remove again to delete the unfinished data");return false;}
+    setPendingRemoval("");
+    targets.forEach(item=>void native.run("cancel_download",{downloadId:item.id}).then(ok=>{if(ok)recordActivity("removed","Removed from FUZE",item.name);}));
+    setSelectedIds([]);
+    return true;
+  };
   const removeDownload=(id:string)=>{
     const target=downloads.find(d=>d.id===id);
+    if(isNativeRuntime){if(target)removeNative([target]);return;}
     if(target){const removedAt=Date.now();setRemovedDownloads(list=>[{...target,removedAt},...list].slice(0,100));recordActivity("removed","Moved to recently removed",target.name);}
     setDownloads(list=>list.filter(d=>d.id!==id));
     setSelectedIds(ids=>ids.filter(value=>value!==id));
@@ -340,6 +394,7 @@ export default function App() {
   };
   const removeSelected=()=>{
     const targets=downloads.filter(d=>selectedIds.includes(d.id));
+    if(isNativeRuntime){removeNative(targets);return;}
     const count=targets.length;
     const removedAt=Date.now();
     setRemovedDownloads(list=>[...targets.map(item=>({...item,removedAt})),...list].slice(0,100));
@@ -371,21 +426,35 @@ export default function App() {
       additions.push(item);working.unshift(item);
     });
     if(additions.length===0){setToast("No new items added · all links were skipped");return;}
+    if(isNativeRuntime){
+      const folder=/^([A-Za-z]:[\\/]|\/)/.test(preferences.defaultDownloadPath)?preferences.defaultDownloadPath:undefined;
+      additions.forEach(item=>{
+        let suggested="";
+        try{suggested=decodeURIComponent(new URL(item.url!).pathname.split("/").filter(Boolean).pop()??"");}catch{/* engine derives the name */}
+        const fileName=item.name===suggested||item.name.startsWith("download-from-")?undefined:item.name;
+        void native.run("start_download",{request:{url:item.url,fileName,destination:folder,maxConnections:preferences.connectionsPerDownload}}).then(ok=>{if(ok)recordActivity("added","Download started",item.name);});
+      });
+      setSearch("");setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setModal(false);
+      return;
+    }
     setDownloads(list=>[...additions,...list]);additions.forEach(item=>recordActivity("added","Download added to preview library",item.name));
     setSelected(additions[0].id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setModal(false);
     setToast("Added "+additions.length+" download"+(additions.length===1?"":"s")+(skipped?" · skipped "+skipped:"")+(renamed?" · renamed "+renamed:"")+" · preview only, engine not connected");
   };
 
+  const busy=totalHistory.filter(point=>point.speed>0);
+  const peakTotal=busy.reduce((max,point)=>Math.max(max,point.speed),0);
+  const averageTotal=busy.length?busy.reduce((sum,point)=>sum+point.speed,0)/busy.length:0;
   const current=meta[page];
   const selectedDownload=downloads.find(d=>d.id===selected)??null;
   return <div className="app-shell">
     <a className="skip-to-content" href="#main-content">Skip to main content</a>
     <aside className="sidebar" aria-label="FUZE workspace sidebar">
       <div className="brand-row"><img className="brand-logo" src={theme==="dark"?"/fuze-logo-light-text.svg":"/fuze-logo-dark-text.svg"} alt="FUZE"/></div>
-      <button className="new-download-button" onClick={()=>setModal(true)}><Plus size={17} strokeWidth={2.5}/><span>New download</span><kbd>⌘ N</kbd></button>
+      <button className="new-download-button" onClick={()=>setModal(true)}><Plus size={17} strokeWidth={2.5}/><span>New download</span><kbd>{modKey} N</kbd></button>
       <nav className="side-nav" aria-label="Primary navigation">{groups.map(group=><div className="nav-group" key={group.title}><div className="nav-group-label">{group.title}</div>{group.items.map(item=>{const Icon=item.icon;const isCurrent=page===item.key||(page==="details"&&item.key==="downloads");return <button key={item.key} type="button" aria-current={isCurrent?"page":undefined} className={"nav-item "+(isCurrent?"active":"")} onClick={()=>{setPage(item.key);setSelectedIds([]);setStatusFilter("all");}}><Icon size={17} strokeWidth={1.8}/><span>{item.label}</span>{item.key==="downloads"&&<small className="nav-count">{downloads.length}</small>}{item.tag&&<small className="nav-tag">{item.tag}</small>}</button>;})}</div>)}</nav>
       <div className="sidebar-spacer"/>
-      <div className="sidebar-storage"><div className="storage-top"><span>Storage used</span><b>68%</b></div><div className="storage-track"><span/></div><div className="storage-bottom"><span>421 GB used</span><span>1 TB</span></div></div>
+      {!isNativeRuntime&&<div className="sidebar-storage"><div className="storage-top"><span>Storage used</span><b>68%</b></div><div className="storage-track"><span/></div><div className="storage-bottom"><span>421 GB used</span><span>1 TB</span></div></div>}
       <button type="button" aria-current={page==="settings"?"page":undefined} className={"nav-item settings-link "+(page==="settings"?"active":"")} onClick={()=>setPage("settings")}><Settings size={17}/><span>Settings</span></button>
       <div className="profile-card"><div className="avatar">YD</div><div className="profile-copy"><b>Yasith D.</b><span>Personal workspace</span></div><span className="profile-more"><MoreHorizontal size={17}/></span></div>
     </aside>
@@ -394,7 +463,7 @@ export default function App() {
       <header className="topbar">
         <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14}/><b>{current.title}</b></div>
         <div className="topbar-actions">
-          <label className="search-box"><Search size={16}/><input aria-label="Search downloads" value={search} onChange={e=>{setSearch(e.target.value);setSelectedIds([]);}} placeholder="Search downloads…"/><kbd>⌘ K</kbd></label>
+          <label className="search-box"><Search size={16}/><input aria-label="Search downloads" value={search} onChange={e=>{setSearch(e.target.value);setSelectedIds([]);}} placeholder="Search downloads…"/><kbd>{modKey} K</kbd></label>
           <IconButton className="theme-button" title="Toggle theme" aria-label="Toggle theme" onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun size={17}/>:<Moon size={17}/>}</IconButton>
           <IconButton className="notification-button" title="Notifications" aria-label="Notifications" onClick={()=>setToast("You're all caught up")}><Bell size={17}/><i/></IconButton>
           <button className="help-button" onClick={()=>setToast("Help center coming soon")}><CircleHelp size={16}/><span>Help</span></button>
@@ -404,12 +473,12 @@ export default function App() {
       <div className="content-scroll" id="workspace-content" aria-label={current.title}>
         {page!=="details"&&<div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions">{page==="overview"&&<Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button>}{(page==="overview"||page==="downloads"||page==="library"||page==="completed")&&<Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button>}</div></div>}
 
-        {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage(detailsReturnPage)} onToggle={()=>toggle(selectedDownload.id)} onRetry={()=>retryDownload(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage(detailsReturnPage);}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="library"||page==="completed"?<DownloadLibrary key={page} downloads={downloads} mode={page==="completed"?"completed":"all"} onOpen={id=>{setSelected(id);setDetailsReturnPage(page);setPage("details");}} onRemove={removeDownload} onAdd={()=>setModal(true)}/>:page==="settings"?<SettingsWorkspace preferences={preferences} onChange={changes=>setPreferences(current=>({...current,...changes}))} onReset={()=>{setPreferences({...APP_DEFAULT_PREFERENCES});setToast("Preferences restored to defaults");}} onToast={setToast}/>:page==="backup"?<BackupWorkspace preferences={preferences} downloads={downloads} activities={activities} removedDownloads={removedDownloads} queues={queues} onImport={(payload:BackupPayload)=>{setPreferences({...APP_DEFAULT_PREFERENCES,...payload.data.preferences} as AppPreferences);setDownloads(payload.data.downloads as DownloadItem[]);setActivities(payload.data.activities as ActivityRecord[]);setRemovedDownloads(payload.data.removedDownloads as RemovedHistoryDownload[]);setQueues(payload.data.queues as QueueRecord[]);setSelected("");setSelectedIds([]);setToast("Backup restored to this preview workspace");}} onToast={setToast}/>:page==="history"?<HistoryWorkspace downloads={downloads} removedDownloads={removedDownloads} events={activities} onRemove={removeDownload} onRestore={restoreDownload} onClearEvents={()=>{setActivities([]);setToast("Activity history cleared");}} onClearRemoved={()=>{setRemovedDownloads([]);setToast("Recently removed list cleared");}}/>:page==="overview"||page==="downloads"?<>
+        {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage(detailsReturnPage)} onToggle={()=>toggle(selectedDownload.id)} onRetry={()=>retryDownload(selectedDownload.id)} onRemove={()=>{if(isNativeRuntime){if(removeNative([selectedDownload]))setPage(detailsReturnPage);return;}removeDownload(selectedDownload.id);setPage(detailsReturnPage);}} onShowInFolder={isNativeRuntime?()=>void native.run("show_in_folder",{downloadId:selectedDownload.id}):undefined}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="library"||page==="completed"?<DownloadLibrary key={page} downloads={downloads} mode={page==="completed"?"completed":"all"} onOpen={id=>{setSelected(id);setDetailsReturnPage(page);setPage("details");}} onRemove={removeDownload} onAdd={()=>setModal(true)}/>:page==="settings"?<SettingsWorkspace preferences={preferences} onChange={changes=>setPreferences(current=>({...current,...changes}))} onReset={()=>{setPreferences({...APP_DEFAULT_PREFERENCES});setToast("Preferences restored to defaults");}} onToast={setToast}/>:page==="backup"?<BackupWorkspace preferences={preferences} downloads={downloads} activities={activities} removedDownloads={removedDownloads} queues={queues} onImport={(payload:BackupPayload)=>{setPreferences({...APP_DEFAULT_PREFERENCES,...payload.data.preferences} as AppPreferences);setDownloads(payload.data.downloads as DownloadItem[]);setActivities(payload.data.activities as ActivityRecord[]);setRemovedDownloads(payload.data.removedDownloads as RemovedHistoryDownload[]);setQueues(payload.data.queues as QueueRecord[]);setSelected("");setSelectedIds([]);setToast("Backup restored to this preview workspace");}} onToast={setToast}/>:page==="history"?<HistoryWorkspace downloads={downloads} removedDownloads={removedDownloads} events={activities} onRemove={removeDownload} onRestore={restoreDownload} onClearEvents={()=>{setActivities([]);setToast("Activity history cleared");}} onClearRemoved={()=>{setRemovedDownloads([]);setToast("Recently removed list cleared");}}/>:page==="overview"||page==="downloads"?<>
           <section className="metrics-grid" aria-label="Download library summary">
             <div className="metric-card"><div className="metric-top"><span>Active downloads</span><span className="metric-icon purple"><CloudDownload size={17}/></span></div><div className="metric-value">{String(active).padStart(2,"0")}<small> / {String(downloads.length).padStart(2,"0")}</small></div><div className="metric-foot"><b className="metric-positive">{active} running</b><span>Current library</span></div></div>
             <div className="metric-card"><div className="metric-top"><span>Paused</span><span className="metric-icon cyan"><Pause size={17}/></span></div><div className="metric-value">{String(paused).padStart(2,"0")}</div><div className="metric-foot"><span>Waiting to resume</span><span>Manual control</span></div></div>
             <div className="metric-card"><div className="metric-top"><span>Completed</span><span className="metric-icon blue"><CheckCircle2 size={17}/></span></div><div className="metric-value">{String(completed).padStart(2,"0")}</div><div className="metric-foot"><span>Finished items</span><span>In this library</span></div></div>
-            <div className="metric-card"><div className="metric-top"><span>Average progress</span><span className="metric-icon green"><Gauge size={17}/></span></div><div className="metric-value">{average}<small>%</small></div><div className="metric-foot"><span>Across all downloads</span><span>Demo library</span></div></div>
+            <div className="metric-card"><div className="metric-top"><span>Average progress</span><span className="metric-icon green"><Gauge size={17}/></span></div><div className="metric-value">{average}<small>%</small></div><div className="metric-foot"><span>Across all downloads</span><span>{isNativeRuntime?"Your library":"Demo library"}</span></div></div>
           </section>
           <section className="dashboard-grid">
             <div className="panel downloads-panel">
@@ -439,18 +508,19 @@ export default function App() {
                 </motion.div>)}
                 {displayDownloads.length===0&&<div className="empty-state"><Search size={22}/><b>{search||statusFilter!=="all"?"No matching downloads":"Your download list is empty"}</b><span>{search||statusFilter!=="all"?"Try another search or reset the filters.":"Add a file URL to start building your library."}</span>{(search||statusFilter!=="all")&&<Button variant="secondary" size="sm" onClick={()=>{setSearch("");setStatusFilter("all");setSortBy("recent");setSelectedIds([]);}}>Clear filters</Button>}</div>}
               </div>
-              <div className="panel-footer"><span><i className="live-dot"/>DEMO DATA · LOCAL PREVIEW</span><button onClick={()=>{setPage("downloads");setStatusFilter("all");}}>Open download manager <ArrowRight size={14}/></button></div>
+              <div className="panel-footer"><span><i className="live-dot"/>{isNativeRuntime?"LIVE · NATIVE ENGINE":"DEMO DATA · LOCAL PREVIEW"}</span><button onClick={()=>{setPage("downloads");setStatusFilter("all");}}>Open download manager <ArrowRight size={14}/></button></div>
             </div>
-            <div className="panel speed-panel"><div className="panel-heading"><div><div className="panel-title-row"><h2>Transfer speed</h2><span className="live-badge">PREVIEW</span></div><p>Sample throughput for the UI preview</p></div><IconButton size="sm" aria-label="More transfer speed actions" onClick={()=>setToast("Speed chart refreshed")}><MoreHorizontal size={17}/></IconButton></div>
-              <SpeedGauge/><div className="speed-stats"><div><span>Peak speed</span><b>42.86 <small>MB/s</small></b></div><div><span>Average</span><b>24.12 <small>MB/s</small></b></div></div><div className="network-line"><span><Wifi size={14}/>Network stable</span><span>Latency <b>24 ms</b></span></div>
+            <div className="panel speed-panel"><div className="panel-heading"><div><div className="panel-title-row"><h2>Transfer speed</h2><span className="live-badge">{isNativeRuntime?"LIVE":"PREVIEW"}</span></div><p>{isNativeRuntime?"Total of all active downloads":"Sample throughput for the UI preview"}</p></div><IconButton size="sm" aria-label="More transfer speed actions" onClick={()=>setToast("Speed chart refreshed")}><MoreHorizontal size={17}/></IconButton></div>
+              <SpeedGauge speed={isNativeRuntime?totalSpeed:18.42} live={isNativeRuntime}/><div className="speed-stats"><div><span>Peak speed</span><b>{(isNativeRuntime?peakTotal:42.86).toFixed(2)} <small>MB/s</small></b></div><div><span>Average</span><b>{(isNativeRuntime?averageTotal:24.12).toFixed(2)} <small>MB/s</small></b></div></div>{!isNativeRuntime&&<div className="network-line"><span><Wifi size={14}/>Network stable</span><span>Latency <b>24 ms</b></span></div>}
             </div>
           </section>
           <section className="bottom-grid">
-            <div className="panel chart-panel"><div className="panel-heading"><div><h2>Speed history</h2><p>Sample network throughput · last 30 minutes</p></div><span className="range-label">LAST 30 MINUTES</span></div><div className="chart-legend"><span><i/>Download speed <b>26.58 MB/s</b></span><span>Peak <b>54.2 MB/s</b></span></div><div className="speed-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:8,right:4,left:-22,bottom:0}}><defs><linearGradient id="speedFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8B5CF6" stopOpacity={.28}/><stop offset="100%" stopColor="#8B5CF6" stopOpacity={.01}/></linearGradient></defs><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="time" axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}} interval={2} dy={9}/><YAxis axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}}/><Tooltip contentStyle={{background:"var(--tooltip)",border:"1px solid var(--line)",borderRadius:10,color:"var(--text)",fontSize:12}} formatter={(value)=>[String(value)+" MB/s","Speed"]}/><Area type="monotone" dataKey="speed" stroke="#9B7BFF" strokeWidth={2.2} fill="url(#speedFill)" activeDot={{r:4,fill:"#22D3EE",stroke:"var(--panel)"}}/></AreaChart></ResponsiveContainer></div></div>
+            <div className="panel chart-panel"><div className="panel-heading"><div><h2>Speed history</h2><p>{isNativeRuntime?"Measured while FUZE has been open":"Sample network throughput · last 30 minutes"}</p></div><span className="range-label">{isNativeRuntime?"LAST MINUTE":"LAST 30 MINUTES"}</span></div><div className="chart-legend"><span><i/>Download speed <b>{isNativeRuntime?totalSpeed.toFixed(2):"26.58"} MB/s</b></span><span>Peak <b>{isNativeRuntime?peakTotal.toFixed(2):"54.2"} MB/s</b></span></div><div className="speed-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={isNativeRuntime?totalHistory:chartData} margin={{top:8,right:4,left:-22,bottom:0}}><defs><linearGradient id="speedFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8B5CF6" stopOpacity={.28}/><stop offset="100%" stopColor="#8B5CF6" stopOpacity={.01}/></linearGradient></defs><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="time" axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}} interval={2} dy={9}/><YAxis axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}}/><Tooltip contentStyle={{background:"var(--tooltip)",border:"1px solid var(--line)",borderRadius:10,color:"var(--text)",fontSize:12}} formatter={(value)=>[String(value)+" MB/s","Speed"]}/><Area type="monotone" dataKey="speed" stroke="#9B7BFF" strokeWidth={2.2} fill="url(#speedFill)" activeDot={{r:4,fill:"#22D3EE",stroke:"var(--panel)"}}/></AreaChart></ResponsiveContainer></div></div>
             <div className="panel activity-panel"><div className="panel-heading"><div><h2>Recent activity</h2><p>Latest events in your workspace</p></div><button className="text-button" onClick={()=>setPage("history")}>See all <ArrowUpRight size={14}/></button></div><div className="activity-list">{activities.slice(0,3).map(event=><div className="activity-item" key={event.id}><span className={"activity-icon "+(event.kind==="paused"?"blue":event.kind==="removed"?"violet":event.kind==="restored"||event.kind==="resumed"?"success":"success")}><Activity size={15}/></span><div><b>{event.title}</b><span>{event.detail} · {new Date(event.timestamp).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</span></div><i/></div>)}{activities.length===0&&<div className="activity-item"><span className="activity-icon violet"><Activity size={15}/></span><div><b>No activity yet</b><span>Actions in the preview workspace will appear here.</span></div></div>}</div></div>
           </section>
         </>:page==="video"?<VideoGrabber onQueue={(videoUrl,preset,requestedFileName)=>{
             let normalizedVideoUrl:string;
+            if(isNativeRuntime){setToast("Video grabbing is not supported by the engine yet");return;}
             try { normalizedVideoUrl=normalizeHttpUrl(videoUrl); } catch { setToast("Only valid HTTP/HTTPS source URLs can be queued"); return; }
             const parsed=new URL(normalizedVideoUrl);
             const fileName=uniqueDownloadName(requestedFileName,downloads);
@@ -462,11 +532,11 @@ export default function App() {
           <div className={page==="scheduler"?"phase5-workspace-visible":"phase5-workspace-hidden"}><Scheduler queues={queues.map(queue=>queue.name)}/></div>
           <div className={page==="torrents"?"phase6-workspace-visible":"phase6-workspace-hidden"}><TorrentManager onToast={setToast}/></div>
         </div>
-        <footer className="app-footer"><span>FUZE <b>0.1.0</b><i/>Split. Fuse. Done.</span><span><i className="footer-status"/>Preview mode · Engine not connected <i/>Built for speed</span></footer>
+        <footer className="app-footer"><span>FUZE <b>0.1.0</b><i/>Split. Fuse. Done.</span><span><i className="footer-status"/>{isNativeRuntime?"Native engine · queues, scheduler, torrents and video are previews":"Preview mode · Engine not connected"} <i/>Built for speed</span></footer>
       </div>
     </main>
 
-    <AnimatePresence>{modal&&<AddDownloadDialog onClose={()=>setModal(false)} existingDownloads={downloads} onAddMany={addDownloads}/>}</AnimatePresence>
+    <AnimatePresence>{modal&&<AddDownloadDialog onClose={()=>setModal(false)} existingDownloads={downloads} onAddMany={addDownloads} native={isNativeRuntime}/>}</AnimatePresence>
     <AnimatePresence>{toast&&<motion.div className="toast" role="status" aria-live="polite" aria-atomic="true" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:8}}><CheckCircle2 size={16}/>{toast}</motion.div>}</AnimatePresence>
   </div>;
 }

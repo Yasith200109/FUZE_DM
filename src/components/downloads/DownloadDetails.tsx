@@ -9,7 +9,8 @@ import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { Button, IconButton, StatusBadge } from "../ui";
-import { getGaugeNeedleTip } from "../../lib/speed-gauge";
+import { getGaugeNeedleTip, getScaleForSpeed } from "../../lib/speed-gauge";
+import type { LiveTransfer } from "../../lib/native-downloads";
 
 
 export type DownloadDetailsRecord = {
@@ -27,6 +28,7 @@ export type DownloadDetailsRecord = {
   retryCount?: number;
   errorMessage?: string;
   destination?: string;
+  live?: LiveTransfer;
 };
 
 type DownloadDetailsProps = {
@@ -35,6 +37,7 @@ type DownloadDetailsProps = {
   onToggle: () => void;
   onRetry: () => void;
   onRemove: () => void;
+  onShowInFolder?: () => void;
 };
 
 type ConnectionSample = {
@@ -85,11 +88,6 @@ function formatEta(seconds: number): string {
   return hours + " hr " + remainingMinutes + " min";
 }
 
-function getScaleForSpeed(speed: number): number {
-  const scales = [10, 25, 50, 100, 250, 500, 1000, 2000, 5000];
-  return scales.find(scale => speed <= scale * 0.82) ?? 10000;
-}
-
 function createConnections(download: DownloadDetailsRecord, speed: number): ConnectionSample[] {
   const totalBytes = bytesFromSize(download.size);
   return connectionShares.map((share, index) => {
@@ -109,12 +107,22 @@ function createConnections(download: DownloadDetailsRecord, speed: number): Conn
   });
 }
 
+function liveConnections(download: DownloadDetailsRecord): ConnectionSample[] {
+  const segments = download.live?.segments ?? [];
+  return segments.map((segment, index) => {
+    const total = segment.end >= Number.MAX_SAFE_INTEGER ? 0 : segment.end - segment.start;
+    const progress = total > 0 ? Math.min(100, segment.done / total * 100) : 0;
+    const state = download.status === "completed" || (total > 0 && segment.done >= total) ? "complete" : download.status === "downloading" ? "active" : download.status === "queued" ? "queued" : "paused";
+    return { id: index + 1, name: "Connection " + String(index + 1).padStart(2, "0"), endpoint: download.source, progress, received: segment.done, total, speed: 0, state };
+  });
+}
+
 function GaugePoint({ centerX, centerY, radius, angle }: { centerX: number; centerY: number; radius: number; angle: number }) {
   const radians = angle * Math.PI / 180;
   return { x: centerX + Math.cos(radians) * radius, y: centerY + Math.sin(radians) * radius };
 }
 
-function AdaptiveSpeedometer({ speed, peak, average }: { speed: number; peak: number; average: number }) {
+function AdaptiveSpeedometer({ speed, peak, average, native, active, total }: { speed: number; peak: number; average: number; native: boolean; active: number; total: number }) {
   const [scale, setScale] = useState(() => getScaleForSpeed(speed));
   useEffect(() => {
     setScale(current => {
@@ -136,10 +144,10 @@ function AdaptiveSpeedometer({ speed, peak, average }: { speed: number; peak: nu
     <section className="detail-panel detail-speed-panel">
       <div className="detail-panel-heading">
         <div>
-          <div className="detail-panel-title"><Gauge size={17} /><h2>Transfer speed</h2><span className="preview-chip">PREVIEW</span></div>
+          <div className="detail-panel-title"><Gauge size={17} /><h2>Transfer speed</h2>{!native && <span className="preview-chip">PREVIEW</span>}</div>
           <p>Adaptive scale adjusts to the current throughput range.</p>
         </div>
-        <span className="detail-live-indicator"><i />{speed > 0 ? "SAMPLE ACTIVE" : "IDLE"}</span>
+        <span className="detail-live-indicator"><i />{speed > 0 ? (native ? "LIVE" : "SAMPLE ACTIVE") : "IDLE"}</span>
       </div>
 
       <div className="adaptive-gauge">
@@ -158,7 +166,7 @@ function AdaptiveSpeedometer({ speed, peak, average }: { speed: number; peak: nu
           <motion.path d="M34 156 A126 126 0 0 1 286 156" fill="none" stroke="url(#detailGaugeGradient)" strokeWidth="13" strokeLinecap="round" pathLength="100" initial={false} animate={{ strokeDasharray: (fraction * 100) + " 100" }} transition={{ duration: 0.55, ease: "easeOut" }} />
           {ticks.map(tick => <line key={tick.angle} x1={tick.start.x} y1={tick.start.y} x2={tick.end.x} y2={tick.end.y} stroke="var(--muted)" strokeWidth={tick.angle % 90 === 0 ? 2.5 : 1.5} strokeLinecap="round" opacity={tick.angle % 36 === 0 ? 0.9 : 0.58} />)}
           <text x="26" y="181" className="adaptive-gauge-label">0</text>
-          <text x="160" y="21" className="adaptive-gauge-label" textAnchor="middle">{Math.round(scale / 2)}</text>
+          <text x="160" y="21" className="adaptive-gauge-label" textAnchor="middle">{scale / 2}</text>
           <text x="294" y="181" className="adaptive-gauge-label" textAnchor="end">{scale}</text>
           <motion.line
             x1={160} y1={156}
@@ -187,13 +195,13 @@ function AdaptiveSpeedometer({ speed, peak, average }: { speed: number; peak: nu
       <div className="detail-speed-stats">
         <div><span>Peak speed</span><b>{peak.toFixed(2)} <small>MB/s</small></b></div>
         <div><span>Session average</span><b>{average.toFixed(2)} <small>MB/s</small></b></div>
-        <div><span>Active connections</span><b>{speed > 0 ? "04" : "00"} <small>/ 04</small></b></div>
+        <div><span>Active connections</span><b>{String(active).padStart(2, "0")} <small>/ {String(total).padStart(2, "0")}</small></b></div>
       </div>
     </section>
   );
 }
 
-function ConnectionBreakdown({ connections }: { connections: ConnectionSample[] }) {
+function ConnectionBreakdown({ connections, native }: { connections: ConnectionSample[]; native: boolean }) {
   return (
     <section className="detail-panel connection-panel">
       <div className="detail-panel-heading">
@@ -201,7 +209,7 @@ function ConnectionBreakdown({ connections }: { connections: ConnectionSample[] 
           <div className="detail-panel-title"><Network size={17} /><h2>Connections</h2><span className="count-pill">{connections.length}</span></div>
           <p>Per-connection transfer allocation and progress.</p>
         </div>
-        <span className="preview-chip">SAMPLE DATA</span>
+        <span className="preview-chip">{native ? "LIVE" : "SAMPLE DATA"}</span>
       </div>
       <div className="connection-list">
         {connections.map(connection => (
@@ -211,7 +219,7 @@ function ConnectionBreakdown({ connections }: { connections: ConnectionSample[] 
                 <span className={"connection-state-dot " + connection.state} />
                 <div><b>{connection.name}</b><span>{connection.endpoint}</span></div>
               </div>
-              <div className="connection-speed">{connection.speed.toFixed(2)} <small>MB/s</small></div>
+              {!native && <div className="connection-speed">{connection.speed.toFixed(2)} <small>MB/s</small></div>}
             </div>
             <div className="connection-progress-meta">
               <span>{formatBytes(connection.received)} <i>/</i> {formatBytes(connection.total)}</span>
@@ -225,14 +233,14 @@ function ConnectionBreakdown({ connections }: { connections: ConnectionSample[] 
   );
 }
 
-function SpeedHistory({ speed, id }: { speed: number; id: string }) {
-  const data = useMemo(() => previewHistory.map(point => ({ ...point, speed: speed === 0 ? 0 : Math.round(point.speed * speed / 18.42 * 100) / 100 })), [speed]);
+function SpeedHistory({ speed, id, history }: { speed: number; id: string; history?: { time: string; speed: number }[] }) {
+  const data = useMemo(() => history ?? previewHistory.map(point => ({ ...point, speed: speed === 0 ? 0 : Math.round(point.speed * speed / 18.42 * 100) / 100 })), [history, speed]);
   const gradientId = "detail-history-" + id.replace(/[^a-zA-Z0-9_-]/g, "");
   return (
     <section className="detail-panel detail-history-panel">
       <div className="detail-panel-heading">
-        <div><div className="detail-panel-title"><Activity size={17} /><h2>Speed history</h2></div><p>Illustrative throughput trend for this download.</p></div>
-        <span className="preview-chip">LAST 30 MIN</span>
+        <div><div className="detail-panel-title"><Activity size={17} /><h2>Speed history</h2></div><p>{history ? "Measured while FUZE has been open." : "Illustrative throughput trend for this download."}</p></div>
+        <span className="preview-chip">{history ? "LAST MINUTE" : "LAST 30 MIN"}</span>
       </div>
       <div className="detail-history-chart">
         <ResponsiveContainer width="100%" height="100%">
@@ -250,23 +258,24 @@ function SpeedHistory({ speed, id }: { speed: number; id: string }) {
   );
 }
 
-export function DownloadDetails({ download, onBack, onToggle, onRetry, onRemove }: DownloadDetailsProps) {
-  const previewSpeed = download.status === "downloading" ? 18.42 : 0;
-  const peakSpeed = download.status === "downloading" ? 54.2 : 0;
-  const averageSpeed = download.status === "downloading" ? 24.12 : 0;
-  const totalBytes = bytesFromSize(download.size);
-  const downloadedBytes = bytesFromSize(download.downloaded);
+export function DownloadDetails({ download, onBack, onToggle, onRetry, onRemove, onShowInFolder }: DownloadDetailsProps) {
+  const live = download.live;
+  const previewSpeed = live ? live.speed : download.status === "downloading" ? 18.42 : 0;
+  const peakSpeed = live ? live.peak : download.status === "downloading" ? 54.2 : 0;
+  const averageSpeed = live ? live.average : download.status === "downloading" ? 24.12 : 0;
+  const totalBytes = live ? live.totalBytes : bytesFromSize(download.size);
+  const downloadedBytes = live ? live.receivedBytes : bytesFromSize(download.downloaded);
   const remainingBytes = Math.max(0, totalBytes - downloadedBytes);
   const eta = download.status === "completed" ? "Completed" : download.status === "failed" ? "Retry required" : download.status === "queued" ? "Queued" : download.status === "paused" ? "Paused" : previewSpeed > 0 ? formatEta(remainingBytes / (previewSpeed * 1024 * 1024)) : "Waiting for data";
-  const connections = useMemo(() => createConnections(download, previewSpeed), [download, previewSpeed]);
-  const destination = "~/Downloads/" + download.name;
+  const connections = useMemo(() => live ? liveConnections(download) : createConnections(download, previewSpeed), [download, live, previewSpeed]);
+  const destination = live ? download.destination ?? download.name : "~/Downloads/" + download.name;
 
   return (
     <motion.div className="download-details-page" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
       <div className="detail-page-header">
         <div className="detail-header-top">
           <Button variant="secondary" size="sm" leadingIcon={<ArrowLeft size={15} />} onClick={onBack}>Back to downloads</Button>
-          <span className="detail-preview-note"><i /> Preview data · Engine not connected</span>
+          <span className="detail-preview-note"><i /> {live ? "Native engine connected" : "Preview data · Engine not connected"}</span>
         </div>
         <div className="detail-file-heading">
           <div className={"detail-file-icon " + download.tint}><ArrowDownToLine size={23} /></div>
@@ -275,34 +284,34 @@ export function DownloadDetails({ download, onBack, onToggle, onRetry, onRemove 
         </div>
         <div className="detail-action-row">
           <Button variant="primary" leadingIcon={download.status === "failed" ? <RotateCcw size={16}/> : download.status === "downloading" ? <Pause size={16} /> : <Play size={16} />} disabled={download.status === "completed"} onClick={download.status === "failed" ? onRetry : onToggle}>{download.status === "failed" ? "Retry download" : download.status === "downloading" ? "Pause download" : download.status === "queued" ? "Start download" : download.status === "paused" ? "Resume download" : "Completed"}</Button>
-          <Button variant="secondary" leadingIcon={<FolderOpen size={15} />} disabled title="Folder access will be connected to the desktop engine">Show in folder</Button>
+          <Button variant="secondary" leadingIcon={<FolderOpen size={15} />} disabled={!onShowInFolder} onClick={onShowInFolder} title={onShowInFolder ? undefined : "Available in the desktop app"}>Show in folder</Button>
           <Button variant="secondary" leadingIcon={<Trash2 size={15} />} onClick={onRemove}>Remove from list</Button>
         </div>
       </div>
 
-      {download.status === "failed" && <div className="f2-detail-failure" role="status"><AlertCircle size={16}/><div><b>Transfer needs attention</b><span>{download.errorMessage || "The previous attempt did not complete. Retry to create a fresh preview attempt."}</span></div><small>{download.retryCount ?? 0} retries</small></div>}
+      {download.status === "failed" && <div className="f2-detail-failure" role="status"><AlertCircle size={16}/><div><b>Transfer needs attention</b><span>{download.errorMessage || "The previous attempt did not complete."}</span></div><small>{download.retryCount ?? 0} retries</small></div>}
 
       <div className="detail-overview-grid">
-        <AdaptiveSpeedometer speed={previewSpeed} peak={peakSpeed} average={averageSpeed} />
+        <AdaptiveSpeedometer speed={previewSpeed} peak={peakSpeed} average={averageSpeed} native={!!live} active={live ? (download.status === "downloading" ? connections.filter(c => c.state === "active").length : 0) : previewSpeed > 0 ? 4 : 0} total={connections.length} />
         <section className="detail-panel detail-summary-panel">
-          <div className="detail-panel-heading"><div><div className="detail-panel-title"><Activity size={17} /><h2>Transfer overview</h2></div><p>File progress and estimated completion.</p></div><span className="preview-chip">PREVIEW</span></div>
+          <div className="detail-panel-heading"><div><div className="detail-panel-title"><Activity size={17} /><h2>Transfer overview</h2></div><p>File progress and estimated completion.</p></div>{!live && <span className="preview-chip">PREVIEW</span>}</div>
           <div className="detail-overall-progress"><div className="detail-overall-progress-top"><span>Overall progress</span><b>{download.progress}%</b></div><div className="detail-overall-track"><motion.span initial={false} animate={{ width: download.progress + "%" }} transition={{ duration: 0.6, ease: "easeOut" }} /></div><div className="detail-overall-meta"><span>{download.downloaded} downloaded</span><span>{download.size} total</span></div></div>
           <div className="detail-stat-grid">
             <div><span><ArrowDownToLine size={13} /> Downloaded</span><b>{download.downloaded}</b></div>
             <div><span><HardDrive size={13} /> Remaining</span><b>{totalBytes > 0 ? formatBytes(remainingBytes) : "Unknown"}</b></div>
             <div><span><Clock3 size={13} /> Estimated time</span><b>{eta}</b></div>
-            <div><span><Wifi size={13} /> Network latency</span><b>{previewSpeed > 0 ? "24 ms" : "—"}</b></div>
+            <div><span><Wifi size={13} /> {live ? "Resume support" : "Network latency"}</span><b>{live ? (live.resumable ? "Yes" : "No") : previewSpeed > 0 ? "24 ms" : "—"}</b></div>
           </div>
           <div className="detail-meta-list">
             <div><span>Source</span><b>{download.source}</b><span className="detail-meta-hint">Source URL</span></div>
-            <div><span>Destination</span><b title={destination}>{destination}</b><IconButton size="sm" aria-label="Show destination folder" title="Folder access will be connected to the desktop engine" disabled><FolderOpen size={13} /></IconButton></div>
-            <div><span>Integrity check</span><b className="detail-integrity"><ShieldCheck size={13} /> Pending engine integration</b></div>
+            <div><span>Destination</span><b title={destination}>{destination}</b><IconButton size="sm" aria-label="Show destination folder" disabled={!onShowInFolder} onClick={onShowInFolder}><FolderOpen size={13} /></IconButton></div>
+            <div><span>Integrity check</span><b className="detail-integrity"><ShieldCheck size={13} /> {live ? (download.status === "completed" ? "Size verified" : "Checked on completion") : "Pending engine integration"}</b></div>
           </div>
         </section>
       </div>
 
       <section className="detail-panel f2-properties-panel">
-        <div className="detail-panel-heading"><div><div className="detail-panel-title"><HardDrive size={17}/><h2>File properties</h2></div><p>Source and file information captured by this preview item.</p></div><span className="preview-chip">LOCAL RECORD</span></div>
+        <div className="detail-panel-heading"><div><div className="detail-panel-title"><HardDrive size={17}/><h2>File properties</h2></div><p>Source and file information for this download.</p></div><span className="preview-chip">{live ? "ENGINE RECORD" : "LOCAL RECORD"}</span></div>
         <div className="f2-properties-grid">
           <div><span>File name</span><b title={download.name}>{download.name}</b></div>
           <div><span>File type</span><b>{download.kind.toUpperCase()}</b></div>
@@ -314,10 +323,10 @@ export function DownloadDetails({ download, onBack, onToggle, onRetry, onRemove 
       </section>
 
       <div className="detail-lower-grid">
-        <ConnectionBreakdown connections={connections} />
-        <SpeedHistory speed={previewSpeed} id={download.id} />
+        <ConnectionBreakdown connections={connections} native={!!live} />
+        <SpeedHistory speed={previewSpeed} id={download.id} history={live?.history} />
       </div>
-      <div className="detail-bottom-note"><CheckCircle2 size={15} /> This is a UI preview. Connection speeds, endpoints, ETA and history will be replaced by live Tauri engine events when the backend contract is connected.</div>
+      {!live && <div className="detail-bottom-note"><CheckCircle2 size={15} /> This is a UI preview. Connection speeds, endpoints, ETA and history will be replaced by live Tauri engine events when the backend contract is connected.</div>}
     </motion.div>
   );
 }

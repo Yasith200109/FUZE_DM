@@ -13,6 +13,7 @@ type AddDownloadDialogProps = {
   onClose: () => void;
   existingDownloads: ExistingDownloadRef[];
   onAddMany: (items: PendingDownload[], strategy: ConflictStrategy) => void;
+  native?: boolean;
 };
 
 function safeFileName(value: string): string {
@@ -41,7 +42,7 @@ function parseUrl(value: string): URL | null {
   } catch { return null; }
 }
 
-export function AddDownloadDialog({ onClose, existingDownloads, onAddMany }: AddDownloadDialogProps) {
+export function AddDownloadDialog({ onClose, existingDownloads, onAddMany, native }: AddDownloadDialogProps) {
   const [mode, setMode] = useState<"single" | "batch">("single");
   const [url, setUrl] = useState("");
   const [batchText, setBatchText] = useState("");
@@ -126,7 +127,7 @@ export function AddDownloadDialog({ onClose, existingDownloads, onAddMany }: Add
           </div>}
           {candidates.length > 0 && mode === "single" && candidates[0].state !== "ready" && <div className={"f2-single-state " + candidates[0].state}><AlertCircle size={14}/><span>{candidates[0].message}</span></div>}
           {error && <p className="phase4-validation-error" id="download-url-error" role="alert">{error}</p>}
-          <div className="modal-hint"><ShieldCheck size={14}/>Preview mode · Items are added to the local workspace only. No transfer is started.</div>
+          <div className="modal-hint"><ShieldCheck size={14}/>{native ? "Downloads start as soon as you add them." : "Preview mode · Items are added to the local workspace only. No transfer is started."}</div>
           <div className="modal-actions"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" leadingIcon={mode === "batch" ? <Files size={16}/> : <ArrowDownToLine size={16}/>} disabled={candidates.length > 0 && (candidates.some(item => item.state === "invalid") || addCount === 0)}>{mode === "batch" ? "Add " + addCount + " downloads" : "Add download"}</Button></div>
         </form>
       </motion.section>

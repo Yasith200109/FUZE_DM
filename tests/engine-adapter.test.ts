@@ -34,7 +34,7 @@ describe("engine adapter contract", () => {
     };
     const adapter = createEngineAdapter(transport);
     const dispose = await adapter.subscribe(() => undefined);
-    expect(registered).toEqual(["engine.event.progress", "engine.event.state", "engine.event.error"]);
+    expect(registered).toEqual(["engine:progress", "engine:state", "engine:error"]);
     dispose();
     expect(unlisten).toHaveBeenCalledTimes(3);
   });

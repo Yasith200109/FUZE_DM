@@ -3,6 +3,18 @@
 Cross-platform desktop download-manager frontend using React, TypeScript, Vite and Tauri.
 
 
+## Desktop app
+
+The desktop build downloads real files: segmented HTTP/HTTPS with up to 32 connections, pause, resume (also after a restart), a speed limit and live speed gauges. Files go to `Downloads/Fuze` unless you set a full folder path in Settings.
+
+    npm ci
+    npm run tauri dev      # run
+    npm run tauri build    # installers
+
+Needs Node 22+, Rust stable and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
+
+**Not implemented yet:** video grabbing, torrents, queue and scheduler execution, browser extension, tray and auto-update. Those screens are still previews, as is everything when the app runs in a browser.
+
 ## Dedicated Library and Completed Workspaces
 
 Phase F1 adds dedicated Library and Completed destinations with status filters, file/source search, sorting, download-detail navigation, responsive empty states and list-removal actions. See the [Phase F1 guide](docs/PHASE_F1_LIBRARY_COMPLETED_WORKSPACES.md) for the manual verification steps and preview-state boundary.
