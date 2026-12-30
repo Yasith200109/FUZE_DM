@@ -11,6 +11,7 @@ import {
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button, IconButton, SectionHeading, StatusBadge } from "./components/ui";
 import { DownloadDetails } from "./components/downloads/DownloadDetails";
+import { DownloadLibrary } from "./components/downloads/DownloadLibrary";
 import { AddDownloadDialog } from "./components/downloads/AddDownloadDialog";
 import { VideoGrabber } from "./components/video/VideoGrabber";
 import { QueueManager, type QueueRecord } from "./components/queues/QueueManager";
@@ -20,7 +21,7 @@ import { TorrentManager } from "./components/torrents/TorrentManager";
 import { HistoryWorkspace, type ActivityRecord, type RemovedHistoryDownload } from "./components/history/HistoryWorkspace";
 import { BackupWorkspace, type BackupPayload } from "./components/backup/BackupWorkspace";
 
-type PageKey = "overview" | "downloads" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "history" | "backup" | "settings";
+type PageKey = "overview" | "downloads" | "library" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "history" | "backup" | "settings";
 type DownloadStatus = "downloading" | "paused" | "completed";
 type DownloadFilter = "all" | DownloadStatus;
 type DownloadSort = "recent" | "name" | "size" | "progress";
@@ -42,6 +43,7 @@ const chartData = [
 const meta: Record<PageKey,{title:string;subtitle:string}> = {
   overview:{title:"Your downloads",subtitle:"Everything moving, in one place."},
   downloads:{title:"All downloads",subtitle:"Manage every file in your download library."},
+  library:{title:"Download library",subtitle:"Search, filter and inspect your complete download collection."},
   details:{title:"Download details",subtitle:"Inspect transfer health, connections and progress."},
   video:{title:"Video grabber",subtitle:"Find and capture media from the web."},
   queues:{title:"Queues",subtitle:"Organize downloads into focused batches."},
@@ -62,6 +64,7 @@ const groups:{title:string;items:NavLink[]}[] = [
     {key:"queues",label:"Queues",icon:Layers3},
     {key:"scheduler",label:"Scheduler",icon:CalendarClock},
     {key:"torrents",label:"Torrents",icon:Globe2},
+    {key:"library",label:"Library",icon:FileArchive},
     {key:"completed",label:"Completed",icon:CheckCircle2},
     {key:"history",label:"History",icon:HistoryIcon},
     {key:"backup",label:"Backup & Restore",icon:HardDrive}
@@ -117,6 +120,7 @@ export default function App() {
     } catch { return []; }
   });
   const [selected,setSelected]=useState("1");
+  const [detailsReturnPage,setDetailsReturnPage]=useState<"downloads"|"library"|"completed">("downloads");
   const [search,setSearch]=useState("");
   const [modal,setModal]=useState(false);
   const [preferences,setPreferences]=useState<AppPreferences>(()=>{
@@ -270,9 +274,9 @@ export default function App() {
       </header>
 
       <div className="content-scroll">
-        {page!=="details"&&<div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions">{page==="overview"&&<Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button>}{(page==="overview"||page==="downloads"||page==="completed")&&<Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button>}</div></div>}
+        {page!=="details"&&<div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions">{page==="overview"&&<Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button>}{(page==="overview"||page==="downloads"||page==="library"||page==="completed")&&<Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button>}</div></div>}
 
-        {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage("downloads")} onToggle={()=>toggle(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage("downloads");}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="settings"?<SettingsWorkspace preferences={preferences} onChange={changes=>setPreferences(current=>({...current,...changes}))} onReset={()=>{setPreferences({...APP_DEFAULT_PREFERENCES});setToast("Preferences restored to defaults");}} onToast={setToast}/>:page==="backup"?<BackupWorkspace preferences={preferences} downloads={downloads} activities={activities} removedDownloads={removedDownloads} queues={queues} onImport={(payload:BackupPayload)=>{setPreferences({...APP_DEFAULT_PREFERENCES,...payload.data.preferences} as AppPreferences);setDownloads(payload.data.downloads as DownloadItem[]);setActivities(payload.data.activities as ActivityRecord[]);setRemovedDownloads(payload.data.removedDownloads as RemovedHistoryDownload[]);setQueues(payload.data.queues as QueueRecord[]);setSelected("");setSelectedIds([]);setToast("Backup restored to this preview workspace");}} onToast={setToast}/>:page==="history"?<HistoryWorkspace downloads={downloads} removedDownloads={removedDownloads} events={activities} onRemove={removeDownload} onRestore={restoreDownload} onClearEvents={()=>{setActivities([]);setToast("Activity history cleared");}} onClearRemoved={()=>{setRemovedDownloads([]);setToast("Recently removed list cleared");}}/>:page==="overview"||page==="downloads"||page==="completed"?<>
+        {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage(detailsReturnPage)} onToggle={()=>toggle(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage(detailsReturnPage);}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="library"||page==="completed"?<DownloadLibrary key={page} downloads={downloads} mode={page==="completed"?"completed":"all"} onOpen={id=>{setSelected(id);setDetailsReturnPage(page);setPage("details");}} onRemove={removeDownload} onAdd={()=>setModal(true)}/>:page==="settings"?<SettingsWorkspace preferences={preferences} onChange={changes=>setPreferences(current=>({...current,...changes}))} onReset={()=>{setPreferences({...APP_DEFAULT_PREFERENCES});setToast("Preferences restored to defaults");}} onToast={setToast}/>:page==="backup"?<BackupWorkspace preferences={preferences} downloads={downloads} activities={activities} removedDownloads={removedDownloads} queues={queues} onImport={(payload:BackupPayload)=>{setPreferences({...APP_DEFAULT_PREFERENCES,...payload.data.preferences} as AppPreferences);setDownloads(payload.data.downloads as DownloadItem[]);setActivities(payload.data.activities as ActivityRecord[]);setRemovedDownloads(payload.data.removedDownloads as RemovedHistoryDownload[]);setQueues(payload.data.queues as QueueRecord[]);setSelected("");setSelectedIds([]);setToast("Backup restored to this preview workspace");}} onToast={setToast}/>:page==="history"?<HistoryWorkspace downloads={downloads} removedDownloads={removedDownloads} events={activities} onRemove={removeDownload} onRestore={restoreDownload} onClearEvents={()=>{setActivities([]);setToast("Activity history cleared");}} onClearRemoved={()=>{setRemovedDownloads([]);setToast("Recently removed list cleared");}}/>:page==="overview"||page==="downloads"?<>
           <section className="metrics-grid" aria-label="Download library summary">
             <div className="metric-card"><div className="metric-top"><span>Active downloads</span><span className="metric-icon purple"><CloudDownload size={17}/></span></div><div className="metric-value">{String(active).padStart(2,"0")}<small> / {String(downloads.length).padStart(2,"0")}</small></div><div className="metric-foot"><b className="metric-positive">{active} running</b><span>Current library</span></div></div>
             <div className="metric-card"><div className="metric-top"><span>Paused</span><span className="metric-icon cyan"><Pause size={17}/></span></div><div className="metric-value">{String(paused).padStart(2,"0")}</div><div className="metric-foot"><span>Waiting to resume</span><span>Manual control</span></div></div>
@@ -298,9 +302,9 @@ export default function App() {
                 </div>
               </div>}
               <div className="download-table"><div className="table-head"><span className="table-select"><input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectVisible} aria-label="Select all visible downloads" /></span><span>FILE NAME</span><span>PROGRESS</span><span>STATUS</span><span/></div>
-                {displayDownloads.map(d=><motion.div layout key={d.id} className={"download-row "+(selected===d.id?"selected":"")} onClick={()=>{setSelected(d.id);setPage("details");}}>
+                {displayDownloads.map(d=><motion.div layout key={d.id} className={"download-row "+(selected===d.id?"selected":"")} onClick={()=>{setSelected(d.id);setDetailsReturnPage("downloads");setPage("details");}}>
                   <div className="table-select" onClick={e=>e.stopPropagation()}><input type="checkbox" checked={selectedIds.includes(d.id)} onChange={()=>toggleSelection(d.id)} aria-label={"Select "+d.name}/></div>
-                  <div className="file-cell"><FileGlyph kind={d.kind} tint={d.tint}/><div className="file-name-wrap"><button type="button" className="download-name-button" aria-label={"Open details for "+d.name} title={d.name} onClick={e=>{e.stopPropagation();setSelected(d.id);setPage("details");}}>{d.name}</button><span>{d.size}<i/> {d.source}</span></div></div>
+                  <div className="file-cell"><FileGlyph kind={d.kind} tint={d.tint}/><div className="file-name-wrap"><button type="button" className="download-name-button" aria-label={"Open details for "+d.name} title={d.name} onClick={e=>{e.stopPropagation();setSelected(d.id);setDetailsReturnPage("downloads");setPage("details");}}>{d.name}</button><span>{d.size}<i/> {d.source}</span></div></div>
                   <div className="progress-cell"><div className="progress-meta"><b>{d.progress}%</b><span>{d.downloaded}</span></div><div className="progress-track"><span className={d.status==="completed"?"complete":""} style={{width:d.progress+"%"}}/></div></div>
                   <div className="status-cell"><StatusBadge status={d.status} /></div>
                   <div className="row-action" onClick={e=>e.stopPropagation()}><IconButton size="sm" title={d.status==="downloading"?"Pause":d.status==="paused"?"Resume":"Completed"} aria-label={d.status==="downloading"?"Pause download":d.status==="paused"?"Resume download":"Download completed"} disabled={d.status==="completed"} onClick={()=>toggle(d.id)}>{d.status==="downloading"?<Pause size={14}/>:<Play size={14}/>}</IconButton><IconButton size="sm" title="Remove from list" aria-label={"Remove "+d.name} onClick={()=>removeDownload(d.id)}><Trash2 size={15}/></IconButton></div>
