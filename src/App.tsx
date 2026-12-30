@@ -240,6 +240,7 @@ export default function App() {
     const targets=downloads.filter(d=>selectedIds.includes(d.id)&&(d.status==="paused"||d.status==="queued"));
     targets.forEach(d=>recordActivity("resumed","Download started from queue",d.name));
     setDownloads(list=>list.map(d=>selectedIds.includes(d.id)&&(d.status==="paused"||d.status==="queued")?{...d,status:"downloading"}:d));
+    if(targets.some(d=>d.status==="queued")) setStatusFilter("all");
     setSelectedIds([]);
     setToast("Selected preview downloads started");
   };
