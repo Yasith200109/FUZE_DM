@@ -3,7 +3,7 @@ import { ArrowDownToLine, ArrowUpDown, CheckCircle2, File, FileArchive, FileAudi
 import { StatusBadge } from "../ui";
 import "./download-library.css";
 
-export type LibraryStatus = "downloading" | "paused" | "completed" | "failed";
+export type LibraryStatus = "downloading" | "queued" | "paused" | "completed" | "failed";
 export type LibraryKind = "video" | "archive" | "image" | "audio" | "file";
 export interface LibraryDownload {
   id: string;
@@ -37,7 +37,7 @@ export function DownloadLibrary({downloads,mode,onOpen,onRemove,onAdd}:DownloadL
   const [query,setQuery]=useState("");
   const [filter,setFilter]=useState<Filter>(mode==="completed"?"completed":"all");
   const [sort,setSort]=useState<Sort>("recent");
-  const counts={all:downloads.length,downloading:downloads.filter(item=>item.status==="downloading").length,paused:downloads.filter(item=>item.status==="paused").length,completed:downloads.filter(item=>item.status==="completed").length,failed:downloads.filter(item=>item.status==="failed").length};
+  const counts={all:downloads.length,downloading:downloads.filter(item=>item.status==="downloading").length,queued:downloads.filter(item=>item.status==="queued").length,paused:downloads.filter(item=>item.status==="paused").length,completed:downloads.filter(item=>item.status==="completed").length,failed:downloads.filter(item=>item.status==="failed").length};
   const visible=useMemo(()=>{
     let items=downloads.filter(item=>(mode!=="completed"||item.status==="completed")&&(filter==="all"||item.status===filter)&&(!query.trim()||(item.name+" "+item.source).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())));
     if(sort==="name") items=[...items].sort((a,b)=>a.name.localeCompare(b.name));
@@ -55,7 +55,7 @@ export function DownloadLibrary({downloads,mode,onOpen,onRemove,onAdd}:DownloadL
       <div className="library-summary-stats">
         <div><span>Total files</span><b>{downloads.length.toString().padStart(2,"0")}</b></div>
         <div><span>Completed</span><b>{totalCompleted.toString().padStart(2,"0")}</b></div>
-        <div><span>In progress</span><b>{(counts.downloading+counts.paused).toString().padStart(2,"0")}</b></div>
+        <div><span>In progress</span><b>{(counts.downloading+counts.queued+counts.paused).toString().padStart(2,"0")}</b></div>
       </div>
     </div>
     <div className="library-card">
@@ -66,6 +66,7 @@ export function DownloadLibrary({downloads,mode,onOpen,onRemove,onAdd}:DownloadL
           ]:[
             {value:"all" as const,label:"All files",count:counts.all},
             {value:"downloading" as const,label:"Active",count:counts.downloading},
+            {value:"queued" as const,label:"Queued",count:counts.queued},
             {value:"paused" as const,label:"Paused",count:counts.paused},
             {value:"completed" as const,label:"Completed",count:counts.completed},
             {value:"failed" as const,label:"Failed",count:counts.failed}
