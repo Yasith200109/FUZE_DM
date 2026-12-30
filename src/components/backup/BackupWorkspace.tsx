@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { validateBackup } from "../../lib/backup-validation";
 import { Archive, CheckCircle2, Download, FileJson, HardDrive, ShieldCheck, Upload } from "lucide-react";
 
 export interface BackupPayload {
@@ -25,11 +26,7 @@ type Props = {
 const panel: React.CSSProperties = { background:"var(--panel)", border:"1px solid var(--line)", borderRadius:14, padding:20, minWidth:0 };
 const button: React.CSSProperties = { display:"inline-flex", alignItems:"center", justifyContent:"center", gap:8, minHeight:40, padding:"0 14px", borderRadius:9, border:"1px solid var(--line-strong)", background:"var(--panel-soft)", color:"var(--text)", fontSize:12, fontWeight:700, cursor:"pointer" };
 function isObject(value: unknown): value is Record<string, unknown> { return !!value && typeof value === "object" && !Array.isArray(value); }
-function validateBackup(value: unknown): value is BackupPayload {
-  if (!isObject(value) || value.app !== "FUZE" || value.schemaVersion !== 1 || !isObject(value.data)) return false;
-  const data=value.data;
-  return isObject(data.preferences) && Array.isArray(data.downloads) && Array.isArray(data.activities) && Array.isArray(data.removedDownloads) && Array.isArray(data.queues);
-}
+
 export function BackupWorkspace({preferences,downloads,activities,removedDownloads,queues,onImport,onToast}:Props) {
   const inputRef=useRef<HTMLInputElement>(null);
   const [busy,setBusy]=useState(false);
