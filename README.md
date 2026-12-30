@@ -36,3 +36,10 @@ Phase 3 adds a dedicated details workspace for each download, with an animated a
 Phase 4 introduces an enhanced direct-link dialog with HTTP/HTTPS validation, source-host preview and an editable sanitized filename, plus a dedicated Video Grabber workspace with selectable resolution/audio presets and MP4/WebM output choices. See [the Phase 4 guide](docs/PHASE_4_ADD_URL_VIDEO_GRABBER.md) for interaction details and the engine boundary.
 
 **Important:** these are frontend preview workflows. Add URL only inserts an item into local React state; it does not request the remote file or start a transfer. Video Grabber validates URL syntax and displays illustrative quality profiles; it does not contact media sites, inspect streams, extract media or bypass platform restrictions. Real metadata, format availability, file-size estimates, clipboard access and queue execution require the typed native-engine integration.
+
+
+## Queues and Scheduler
+
+Phase 5 adds interactive queue groups with per-queue connection-limit settings, enable/pause controls, download assignment and priority ordering, plus a recurring scheduler with weekly day selection, time windows, queue targets, bandwidth caps and start/pause actions. See [the Phase 5 guide](docs/PHASE_5_QUEUES_SCHEDULER.md) for the preview-state boundary and manual verification.
+
+**Important:** queue settings and scheduler rules are local frontend state only. They do not throttle network connections, reorder real transfers or run in the background. The native engine must persist these settings and enforce queue/scheduler actions through typed commands and events.
