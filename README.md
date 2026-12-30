@@ -9,6 +9,13 @@ Phase F1 adds dedicated Library and Completed destinations with status filters, 
 
 **Important:** these workspaces organize the existing local preview records. They do not scan or manipulate real files on disk; native file operations and live completion events require the Tauri engine.
 
+
+## Download Experience
+
+Phase F2 adds a single/batch URL intake flow, pre-add validation and review, duplicate URL and filename-conflict detection, skip or auto-rename policies, failed-transfer filters, retry actions and a detailed file-properties panel. See the [Phase F2 guide](docs/PHASE_F2_DOWNLOAD_EXPERIENCE.md) for the verification checklist.
+
+**Important:** URL checks are local syntax and preview-record comparisons only. No remote metadata request or download is made. Retry controls update preview state; real HTTP retries/resume and filesystem overwrite handling require the native engine.
+
 ## Development
 
 - npm install
