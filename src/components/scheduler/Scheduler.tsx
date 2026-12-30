@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AlertTriangle, CalendarClock, CalendarDays, Check, Clock3, Edit3, Gauge, Layers3, List, Pause, Play, Plus, Trash2, X, Zap } from "lucide-react";
 import "./scheduler-f3.css";
 import { Button } from "../ui";
+import { readPersisted, writePersisted } from "../../lib/persistence";
 
 export type ScheduleRule = {
   id: string;
@@ -36,14 +37,18 @@ const defaults: ScheduleRule[] = [
   { id: "schedule-weekend", name: "Weekend media window", enabled: false, days: ["Sat", "Sun"], startTime: "01:00", endTime: "05:30", queue: "Media Queue", bandwidth: 8, action: "start" }
 ];
 
+function isScheduleRules(value: unknown): value is ScheduleRule[] {
+  return Array.isArray(value) && value.every(item => !!item && typeof item === "object" &&
+    typeof item.id === "string" && typeof item.name === "string" && item.name.length <= 48 &&
+    Array.isArray(item.days) && item.days.length > 0 && item.days.every(day => weekdays.some(option => option.id === day)) &&
+    typeof item.startTime === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(item.startTime) &&
+    typeof item.endTime === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(item.endTime) &&
+    typeof item.queue === "string" && typeof item.bandwidth === "number" && Number.isFinite(item.bandwidth) &&
+    item.bandwidth >= 0 && item.bandwidth <= 10000 &&
+    (item.action === "start" || item.action === "pause") && typeof item.enabled === "boolean");
+}
 function readScheduleRules(): ScheduleRule[] {
-  try {
-    const stored = window.localStorage.getItem("fuze.scheduler.rules.v1");
-    if (!stored) return defaults;
-    const parsed: unknown = JSON.parse(stored);
-    if (!Array.isArray(parsed)) return defaults;
-    return parsed.filter((item): item is ScheduleRule => !!item && typeof item === "object" && typeof item.id === "string" && typeof item.name === "string" && Array.isArray(item.days) && typeof item.startTime === "string" && typeof item.endTime === "string" && typeof item.queue === "string" && typeof item.bandwidth === "number" && (item.action === "start" || item.action === "pause") && typeof item.enabled === "boolean");
-  } catch { return defaults; }
+  return readPersisted("fuze.scheduler.rules.v1", defaults, isScheduleRules);
 }
 
 function timeMinutes(value: string): number {
@@ -100,8 +105,7 @@ export function Scheduler({ queues }: SchedulerProps) {
   const [editorOpen, setEditorOpen] = useState(false);
 
   useEffect(() => {
-    try { window.localStorage.setItem("fuze.scheduler.rules.v1", JSON.stringify(rules)); }
-    catch { /* Schedules remain available for this session if local storage is unavailable. */ }
+    writePersisted("fuze.scheduler.rules.v1", rules);
   }, [rules]);
 
   const openCreate = () => {
