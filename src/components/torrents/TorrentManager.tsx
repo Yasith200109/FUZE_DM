@@ -1,14 +1,66 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Activity, ArrowDownToLine, ArrowUpFromLine, CheckCircle2, CircleAlert,
   Clock3, FileArchive, Filter, Info, Magnet, Pause, Play, Plus,
   RefreshCw, Search, ShieldCheck, Trash2, UploadCloud, Users, X
 } from "lucide-react";
 import { Button, IconButton } from "../ui";
+import "./torrent-f4.css";
 
 export type TorrentStatus = "downloading" | "seeding" | "paused" | "completed" | "queued" | "error";
 type TorrentFilter = "all" | "downloading" | "seeding" | "paused" | "completed";
 type TorrentCategory = "Linux" | "Open source" | "Media" | "Other";
+type InspectorTab = "overview" | "files" | "peers" | "trackers";
+type TorrentFilePriority = "high" | "normal" | "skip";
+type TorrentFileRecord = { id: string; path: string; sizeBytes: number };
+type TorrentSeedingPolicy = { enabled: boolean; ratioLimit: number; uploadLimitMbps: number };
+
+const TORRENT_STORAGE_KEY = "fuze.torrents.preview.v2";
+const TORRENT_SEEDING_POLICY_KEY = "fuze.torrent.seeding-policy.v1";
+const DEFAULT_SEEDING_POLICY: TorrentSeedingPolicy = { enabled: true, ratioLimit: 2, uploadLimitMbps: 0 };
+
+const sampleTorrentFiles: Record<string, TorrentFileRecord[]> = {
+  "torrent-ubuntu": [
+    { id: "ubuntu-iso", path: "ubuntu-24.04.2-desktop-amd64.iso", sizeBytes: 6250000000 },
+    { id: "ubuntu-checksums", path: "SHA256SUMS", sizeBytes: 420 }
+  ],
+  "torrent-blender": [
+    { id: "blender-readme", path: "Spring/README.md", sizeBytes: 18400 },
+    { id: "blender-characters", path: "Spring/Assets/characters.blend", sizeBytes: 842000000 },
+    { id: "blender-forest", path: "Spring/Assets/forest-scene.blend", sizeBytes: 1160000000 },
+    { id: "blender-textures", path: "Spring/Textures/wood-materials-4k.zip", sizeBytes: 174000000 }
+  ],
+  "torrent-archive": [
+    { id: "sfx-readme", path: "Sound Effects/README.txt", sizeBytes: 6200 },
+    { id: "sfx-ambience", path: "Sound Effects/Ambience/forest-atmosphere.wav", sizeBytes: 184000000 },
+    { id: "sfx-foley", path: "Sound Effects/Foley/footsteps-pack.zip", sizeBytes: 392000000 },
+    { id: "sfx-impacts", path: "Sound Effects/Impacts/impact-collection.wav", sizeBytes: 271000000 }
+  ],
+  "torrent-docs": [
+    { id: "data-readme", path: "Open Data/README.md", sizeBytes: 9800 },
+    { id: "data-csv", path: "Open Data/sample-dataset.csv", sizeBytes: 482000000 },
+    { id: "data-json", path: "Open Data/metadata.json", sizeBytes: 1680000 }
+  ]
+};
+
+const samplePeerRows = [
+  { id: "PEER-A12", client: "qBittorrent · sample", progress: 100, down: 0.84, up: 0.12, connection: "Encrypted" },
+  { id: "PEER-B07", client: "Transmission · sample", progress: 78, down: 1.26, up: 0.08, connection: "Encrypted" },
+  { id: "PEER-C31", client: "libtorrent · sample", progress: 46, down: 0.42, up: 0.03, connection: "Standard" },
+  { id: "PEER-D04", client: "Deluge · sample", progress: 21, down: 0.18, up: 0.01, connection: "Standard" }
+];
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return bytes + " B";
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return value.toFixed(value >= 100 ? 0 : 1) + " " + units[unit];
+}
 
 export type TorrentRecord = {
   id: string;
@@ -133,9 +185,11 @@ const seedTorrents: TorrentRecord[] = [
 const filters: { value: TorrentFilter; label: string }[] = [
   { value: "all", label: "All torrents" },
   { value: "downloading", label: "Downloading" },
+  { value: "queued", label: "Queued" },
   { value: "seeding", label: "Seeding" },
   { value: "paused", label: "Paused" },
-  { value: "completed", label: "Completed" }
+  { value: "completed", label: "Completed" },
+  { value: "error", label: "Error" }
 ];
 
 function parseTorrentSource(value: string): ParsedTorrentSource | string {
@@ -198,7 +252,24 @@ function StatusPill({ status }: { status: TorrentStatus }) {
 }
 
 export function TorrentManager({ onToast }: TorrentManagerProps) {
-  const [torrents, setTorrents] = useState<TorrentRecord[]>(seedTorrents);
+  const [torrents, setTorrents] = useState<TorrentRecord[]>(() => {
+    try {
+      const saved = typeof window !== "undefined" ? window.localStorage.getItem(TORRENT_STORAGE_KEY) : null;
+      const parsed: unknown = saved ? JSON.parse(saved) : null;
+      if (Array.isArray(parsed)) return parsed as TorrentRecord[];
+    } catch { /* Fall back to the sample library when stored preview data is unavailable. */ }
+    return seedTorrents;
+  });
+  const [seedingPolicies, setSeedingPolicies] = useState<Record<string, TorrentSeedingPolicy>>(() => {
+    try {
+      const saved = typeof window !== "undefined" ? window.localStorage.getItem(TORRENT_SEEDING_POLICY_KEY) : null;
+      const parsed: unknown = saved ? JSON.parse(saved) : null;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, TorrentSeedingPolicy>;
+    } catch { /* Use the default preview seeding policy. */ }
+    return {};
+  });
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("overview");
+  const [filePriorities, setFilePriorities] = useState<Record<string, TorrentFilePriority>>({});
   const [filter, setFilter] = useState<TorrentFilter>("all");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<"recent" | "name" | "size" | "ratio">("recent");
@@ -211,10 +282,12 @@ export function TorrentManager({ onToast }: TorrentManagerProps) {
   const selectedTorrent = torrents.find(torrent => torrent.id === selectedId) ?? null;
   const counts = {
     all: torrents.length,
-    downloading: torrents.filter(torrent => torrent.status === "downloading" || torrent.status === "queued").length,
+    downloading: torrents.filter(torrent => torrent.status === "downloading").length,
+    queued: torrents.filter(torrent => torrent.status === "queued").length,
     seeding: torrents.filter(torrent => torrent.status === "seeding").length,
     paused: torrents.filter(torrent => torrent.status === "paused").length,
-    completed: torrents.filter(torrent => torrent.status === "completed").length
+    completed: torrents.filter(torrent => torrent.status === "completed").length,
+    error: torrents.filter(torrent => torrent.status === "error").length
   };
   const activeDown = torrents.reduce((total, torrent) => total + torrent.downloadSpeed, 0);
   const activeUp = torrents.reduce((total, torrent) => total + torrent.uploadSpeed, 0);
@@ -224,8 +297,7 @@ export function TorrentManager({ onToast }: TorrentManagerProps) {
       const query = search.trim().toLocaleLowerCase();
       return !query || [torrent.name, torrent.infoHash, torrent.category].some(value => value.toLocaleLowerCase().includes(query));
     });
-    if (filter === "downloading") items = items.filter(torrent => torrent.status === "downloading" || torrent.status === "queued");
-    else if (filter !== "all") items = items.filter(torrent => torrent.status === filter);
+    if (filter !== "all") items = items.filter(torrent => torrent.status === filter);
     if (sort === "name") items = [...items].sort((a, b) => a.name.localeCompare(b.name));
     if (sort === "size") items = [...items].sort((a, b) => {
       const value = (input: string) => {
@@ -238,10 +310,40 @@ export function TorrentManager({ onToast }: TorrentManagerProps) {
     return items;
   }, [torrents, search, filter, sort]);
 
+  const selectedFiles = selectedTorrent ? sampleTorrentFiles[selectedTorrent.id] ?? [] : [];
+  const selectedFileTotalBytes = selectedFiles.reduce((total, file) => total + file.sizeBytes, 0);
+  const selectedFileBytes = selectedFiles.reduce((total, file) => total + (filePriorities[file.id] === "skip" ? 0 : file.sizeBytes), 0);
+  const selectedFileCount = selectedFiles.filter(file => filePriorities[file.id] !== "skip").length;
+  const selectedPolicy = selectedTorrent
+    ? { ...DEFAULT_SEEDING_POLICY, ...(seedingPolicies[selectedTorrent.id] ?? {}) }
+    : DEFAULT_SEEDING_POLICY;
+  const selectedTrackers = selectedTorrent ? Array.from({ length: selectedTorrent.trackers }, (_, index) => index + 1) : [];
+  const selectedPeers = selectedTorrent && selectedTorrent.peers > 0 ? samplePeerRows.slice(0, Math.min(4, selectedTorrent.peers)) : [];
+
+  useEffect(() => {
+    try { window.localStorage.setItem(TORRENT_STORAGE_KEY, JSON.stringify(torrents)); }
+    catch { /* Storage can be unavailable or full; keep the current in-memory preview usable. */ }
+  }, [torrents]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(TORRENT_SEEDING_POLICY_KEY, JSON.stringify(seedingPolicies)); }
+    catch { /* Seeding preferences remain available for this session. */ }
+  }, [seedingPolicies]);
+
+  const updateSelectedPolicy = (patch: Partial<TorrentSeedingPolicy>) => {
+    if (!selectedTorrent) return;
+    setSeedingPolicies(current => ({
+      ...current,
+      [selectedTorrent.id]: { ...DEFAULT_SEEDING_POLICY, ...(current[selectedTorrent.id] ?? {}), ...patch }
+    }));
+  };
+
   const toggleTorrent = (id: string) => {
     const torrent = torrents.find(item => item.id === id);
     if (!torrent || torrent.status === "completed" || torrent.status === "error") return;
-    const next = torrent.status === "paused" ? "downloading" : "paused";
+    const next: TorrentStatus = torrent.status === "paused"
+      ? (torrent.progress >= 100 ? "seeding" : "downloading")
+      : "paused";
     setTorrents(current => current.map(item => item.id === id ? { ...item, status: next, downloadSpeed: next === "paused" ? 0 : 1.2, uploadSpeed: next === "paused" ? 0 : item.uploadSpeed } : item));
     onToast(next === "paused" ? "Torrent paused in preview" : "Torrent resumed in preview");
   };
@@ -376,23 +478,210 @@ export function TorrentManager({ onToast }: TorrentManagerProps) {
       </div>
 
       {selectedTorrent && (
-        <aside className="torrent-inspector">
-          <div className="torrent-inspector-heading"><div><span className="phase6-kicker">TORRENT INSPECTOR</span><h3>{selectedTorrent.name}</h3></div><IconButton size="sm" aria-label="Close torrent inspector" onClick={() => setSelectedId("")}><X size={15} /></IconButton></div>
-          <div className="torrent-inspector-grid">
-            <div><span>Info hash</span><b>{selectedTorrent.infoHash}</b></div>
-            <div><span>Availability</span><b>{selectedTorrent.availability}</b></div>
-            <div><span>Seeds / Peers</span><b>{selectedTorrent.seeds} / {selectedTorrent.peers}</b></div>
-            <div><span>Share ratio</span><b>{selectedTorrent.ratio.toFixed(2)}</b></div>
-            <div><span>Uploaded</span><b>{selectedTorrent.uploaded}</b></div>
-            <div><span>Added</span><b>{selectedTorrent.addedAt}</b></div>
-          </div>
-          <div className="torrent-inspector-bottom">
-            <span><ShieldCheck size={14} /> {selectedTorrent.trackers} tracker entries · sample metadata</span>
+        <aside className="torrent-inspector torrent-f4-inspector">
+          <div className="torrent-inspector-heading">
             <div>
-              <Button size="sm" variant="secondary" leadingIcon={<RefreshCw size={13} />} onClick={() => verifyTorrent(selectedTorrent)}>Recheck preview</Button>
-              <Button size="sm" variant="secondary" leadingIcon={<Info size={13} />} onClick={() => onToast("Torrent details are sample metadata only")}>Details</Button>
+              <span className="phase6-kicker">TORRENT INSPECTOR · PREVIEW</span>
+              <h3>{selectedTorrent.name}</h3>
             </div>
+            <IconButton size="sm" aria-label="Close torrent inspector" onClick={() => setSelectedId("")}><X size={15} /></IconButton>
           </div>
+
+          <div className="torrent-f4-tabs" role="tablist" aria-label="Torrent details">
+            {([
+              { id: "overview", label: "Overview" },
+              { id: "files", label: "Files" },
+              { id: "peers", label: "Peers" },
+              { id: "trackers", label: "Trackers" }
+            ] as { id: InspectorTab; label: string }[]).map(tab => (
+              <button
+                type="button"
+                role="tab"
+                key={tab.id}
+                aria-selected={inspectorTab === tab.id}
+                className={inspectorTab === tab.id ? "active" : ""}
+                onClick={() => setInspectorTab(tab.id)}
+              >
+                {tab.label}
+                {tab.id === "files" && <span>{selectedFiles.length || "—"}</span>}
+                {tab.id === "peers" && <span>{selectedTorrent.peers}</span>}
+                {tab.id === "trackers" && <span>{selectedTorrent.trackers}</span>}
+              </button>
+            ))}
+          </div>
+
+          {inspectorTab === "overview" && (
+            <div className="torrent-f4-tab-panel" role="tabpanel">
+              <div className="torrent-inspector-grid">
+                <div><span>Info hash</span><b className="torrent-f4-hash">{selectedTorrent.infoHash}</b></div>
+                <div><span>Availability</span><b>{selectedTorrent.availability}</b></div>
+                <div><span>Seeds / Peers</span><b>{selectedTorrent.seeds} / {selectedTorrent.peers}</b></div>
+                <div><span>Share ratio</span><b>{selectedTorrent.ratio.toFixed(2)}</b></div>
+                <div><span>Uploaded</span><b>{selectedTorrent.uploaded}</b></div>
+                <div><span>Added</span><b>{selectedTorrent.addedAt}</b></div>
+              </div>
+
+              <section className="torrent-f4-policy">
+                <div className="torrent-f4-section-heading">
+                  <div><b>Seeding policy</b><span>Local preview preferences for this torrent</span></div>
+                  <label className="torrent-f4-toggle">
+                    <input
+                      type="checkbox"
+                      checked={selectedPolicy.enabled}
+                      onChange={event => updateSelectedPolicy({ enabled: event.target.checked })}
+                    />
+                    <span>{selectedPolicy.enabled ? "Enabled" : "Paused"}</span>
+                  </label>
+                </div>
+                <div className="torrent-f4-policy-fields">
+                  <label>
+                    <span>Target ratio</span>
+                    <div className="torrent-f4-number-wrap">
+                      <input
+                        type="number"
+                        min="0"
+                        max="20"
+                        step="0.1"
+                        value={selectedPolicy.ratioLimit}
+                        onChange={event => updateSelectedPolicy({ ratioLimit: Math.min(20, Math.max(0, Number(event.target.value) || 0)) })}
+                      />
+                      <small>×</small>
+                    </div>
+                  </label>
+                  <label>
+                    <span>Upload cap</span>
+                    <div className="torrent-f4-number-wrap">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100000"
+                        step="0.5"
+                        value={selectedPolicy.uploadLimitMbps}
+                        onChange={event => updateSelectedPolicy({ uploadLimitMbps: Math.min(100000, Math.max(0, Number(event.target.value) || 0)) })}
+                      />
+                      <small>MB/s</small>
+                    </div>
+                  </label>
+                </div>
+                <p>0 MB/s means unlimited. These limits are saved in this browser only; they do not control network traffic yet.</p>
+              </section>
+
+              <div className="torrent-inspector-bottom">
+                <span><ShieldCheck size={14} /> {selectedTorrent.trackers} tracker entries · not contacted</span>
+                <div>
+                  <Button size="sm" variant="secondary" leadingIcon={<RefreshCw size={13} />} onClick={() => verifyTorrent(selectedTorrent)}>Recheck preview</Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {inspectorTab === "files" && (
+            <div className="torrent-f4-tab-panel" role="tabpanel">
+              {selectedFiles.length > 0 ? (
+                <>
+                  <div className="torrent-f4-file-summary">
+                    <div><b>{selectedFileCount} of {selectedFiles.length}</b><span>files selected</span></div>
+                    <div><b>{formatFileSize(selectedFileBytes)}</b><span>selected size · {formatFileSize(selectedFileTotalBytes)} total</span></div>
+                  </div>
+                  <div className="torrent-f4-file-actions">
+                    <button type="button" onClick={() => setFilePriorities(current => ({ ...current, ...Object.fromEntries(selectedFiles.map(file => [file.id, "normal" as TorrentFilePriority])) }))}>Select all</button>
+                    <button type="button" onClick={() => setFilePriorities(current => ({ ...current, ...Object.fromEntries(selectedFiles.map(file => [file.id, "skip" as TorrentFilePriority])) }))}>Select none</button>
+                  </div>
+                  <div className="torrent-f4-file-list">
+                    {selectedFiles.map(file => {
+                      const priority = filePriorities[file.id] ?? "normal";
+                      const parts = file.path.split("/");
+                      const fileName = parts.pop() ?? file.path;
+                      const folder = parts.join("/");
+                      return (
+                        <div className={"torrent-f4-file-row " + (priority === "skip" ? "is-skipped" : "")} key={file.id}>
+                          <label className="torrent-f4-file-check">
+                            <input
+                              type="checkbox"
+                              checked={priority !== "skip"}
+                              onChange={event => setFilePriorities(current => ({ ...current, [file.id]: event.target.checked ? "normal" : "skip" }))}
+                              aria-label={"Include " + file.path}
+                            />
+                            <span className="torrent-f4-file-glyph"><FileArchive size={16} /></span>
+                            <span className="torrent-f4-file-name"><b>{fileName}</b><small>{folder || "Root"}</small></span>
+                          </label>
+                          <span className="torrent-f4-file-size">{formatFileSize(file.sizeBytes)}</span>
+                          <select
+                            aria-label={"Priority for " + file.path}
+                            value={priority}
+                            onChange={event => setFilePriorities(current => ({ ...current, [file.id]: event.target.value as TorrentFilePriority }))}
+                          >
+                            <option value="high">High</option>
+                            <option value="normal">Normal</option>
+                            <option value="skip">Skip</option>
+                          </select>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="torrent-f4-preview-note"><Info size={13} />Sample file manifest only. Selecting files and priorities updates this preview; no torrent metadata or files have been fetched.</div>
+                </>
+              ) : (
+                <div className="torrent-f4-empty">
+                  <FileArchive size={22} />
+                  <b>File list not available yet</b>
+                  <span>The torrent metadata has not been retrieved. A native engine must resolve metadata before selective file choices can be shown.</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {inspectorTab === "peers" && (
+            <div className="torrent-f4-tab-panel" role="tabpanel">
+              {selectedPeers.length > 0 ? (
+                <>
+                  <div className="torrent-f4-list-heading"><b>Peer snapshot</b><span>Representative sample · {selectedTorrent.peers.toLocaleString()} preview peers</span></div>
+                  <div className="torrent-f4-peer-list">
+                    <div className="torrent-f4-peer-head"><span>PEER / CLIENT</span><span>PROGRESS</span><span>DOWN / UP</span><span>LINK</span></div>
+                    {selectedPeers.map(peer => (
+                      <div className="torrent-f4-peer-row" key={peer.id}>
+                        <div><b>{peer.id}</b><small>{peer.client}</small></div>
+                        <span>{peer.progress}%</span>
+                        <span><b>{formatSpeed(peer.down)}</b><small>{formatSpeed(peer.up)} up</small></span>
+                        <span className="torrent-f4-peer-link">{peer.connection}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="torrent-f4-preview-note"><Info size={13} />Peer IDs, clients and rates are illustrative UI fixtures, not connected users or live network telemetry.</div>
+                </>
+              ) : (
+                <div className="torrent-f4-empty">
+                  <Users size={22} />
+                  <b>No peer snapshot available</b>
+                  <span>Peer information appears after a real engine connects to the swarm. This preview record has no sample peer rows.</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {inspectorTab === "trackers" && (
+            <div className="torrent-f4-tab-panel" role="tabpanel">
+              <div className="torrent-f4-list-heading"><b>Announce entries</b><span>{selectedTrackers.length} parsed entries · no requests sent</span></div>
+              {selectedTrackers.length > 0 ? (
+                <div className="torrent-f4-tracker-list">
+                  {selectedTrackers.map(index => (
+                    <div className="torrent-f4-tracker-row" key={index}>
+                      <span className="torrent-f4-tracker-icon"><Activity size={15} /></span>
+                      <span><b>Tracker entry {String(index).padStart(2, "0")}</b><small>Announce URL not retained in preview</small></span>
+                      <em>Not contacted</em>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="torrent-f4-empty">
+                  <Activity size={22} />
+                  <b>No tracker entries available</b>
+                  <span>This preview record contains no parsed announce entries. Tracker discovery and scrape requests are not connected.</span>
+                </div>
+              )}
+              <div className="torrent-f4-preview-note"><Info size={13} />Tracker status, seed counts and announce events will be supplied by the native BitTorrent engine.</div>
+            </div>
+          )}
         </aside>
       )}
 
