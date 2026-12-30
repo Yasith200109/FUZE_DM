@@ -8,6 +8,7 @@ import {
   Pause, Play, Plus, Search, Settings, ShieldCheck, Sun, Wifi, X, Zap, Sparkles, type LucideIcon
 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Button, IconButton, SectionHeading, StatusBadge } from "./components/ui";
 
 type PageKey = "overview" | "downloads" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "settings";
 type DownloadStatus = "downloading" | "paused" | "completed";
@@ -121,21 +122,21 @@ export default function App() {
         <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14}/><b>{current.title}</b></div>
         <div className="topbar-actions">
           <label className="search-box"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search downloads…"/><kbd>⌘ K</kbd></label>
-          <button className="icon-button theme-button" title="Toggle theme" onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun size={17}/>:<Moon size={17}/>}</button>
-          <button className="icon-button notification-button" title="Notifications" onClick={()=>setToast("You're all caught up")}><Bell size={17}/><i/></button>
+          <IconButton className="theme-button" title="Toggle theme" aria-label="Toggle theme" onClick={()=>setTheme(theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun size={17}/>:<Moon size={17}/>}</IconButton>
+          <IconButton className="notification-button" title="Notifications" aria-label="Notifications" onClick={()=>setToast("You're all caught up")}><Bell size={17}/><i/></IconButton>
           <button className="help-button" onClick={()=>setToast("Help center coming soon")}><CircleHelp size={16}/><span>Help</span></button>
         </div>
       </header>
 
       <div className="content-scroll">
-        <div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions"><button className="secondary-button" onClick={()=>setExpanded(v=>!v)}><ListFilter size={16}/>{expanded?"Show fewer":"Show more"}<ChevronDown size={14}/></button><button className="primary-button" onClick={()=>setModal(true)}><Plus size={17}/>Add download</button></div></div>
+        <div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions"><Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button><Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button></div></div>
 
         {page==="settings"?<section className="settings-panel">
-          <div className="section-heading"><h2>Appearance</h2><p>Make FUZE feel right at home.</p></div>
+          <SectionHeading className="section-heading" title="Appearance" description="Make FUZE feel right at home." />
           <div className="settings-row"><div className="setting-icon"><Sun size={18}/></div><div className="setting-copy"><b>Color theme</b><span>Choose how FUZE looks on this device.</span></div><div className="theme-select"><button className={theme==="dark"?"selected":""} onClick={()=>setTheme("dark")}><Moon size={15}/>Dark</button><button className={theme==="light"?"selected":""} onClick={()=>setTheme("light")}><Sun size={15}/>Light</button></div></div>
           <div className="settings-row"><div className="setting-icon cyan"><Zap size={18}/></div><div className="setting-copy"><b>Smart acceleration</b><span>Automatically optimize connections for each server.</span></div><span className="settings-status"><i className="live-dot"/>Enabled</span></div>
           <div className="settings-row"><div className="setting-icon purple"><ShieldCheck size={18}/></div><div className="setting-copy"><b>Security scanning</b><span>Scan completed files before opening.</span></div><span className="settings-status">Enabled</span></div>
-          <div className="settings-row"><div className="setting-icon orange"><HardDrive size={18}/></div><div className="setting-copy"><b>Default download location</b><span>~/Downloads</span></div><button className="secondary-button small" onClick={()=>setToast("Folder picker will be connected to Tauri")}>Change folder</button></div>
+          <div className="settings-row"><div className="setting-icon orange"><HardDrive size={18}/></div><div className="setting-copy"><b>Default download location</b><span>~/Downloads</span></div><Button variant="secondary" size="sm" onClick={()=>setToast("Folder picker will be connected to Tauri")}>Change folder</Button></div>
         </section>:page==="overview"||page==="downloads"||page==="completed"?<>
           <section className="metrics-grid">
             <div className="metric-card"><div className="metric-top"><span>Active downloads</span><span className="metric-icon purple"><CloudDownload size={17}/></span></div><div className="metric-value">{String(active).padStart(2,"0")}<small> / {String(downloads.length).padStart(2,"0")}</small></div><div className="metric-foot"><b className="metric-positive">↗ {active} running now</b><span>Across all sources</span></div></div>
@@ -150,14 +151,14 @@ export default function App() {
                 {filtered.filter(d=>page!=="completed"||d.status==="completed").slice(0,expanded?10:4).map(d=><motion.div layout key={d.id} className={"download-row "+(selected===d.id?"selected":"")} onClick={()=>setSelected(d.id)}>
                   <div className="file-cell"><FileGlyph kind={d.kind} tint={d.tint}/><div className="file-name-wrap"><b title={d.name}>{d.name}</b><span>{d.size}<i/> {d.source}</span></div></div>
                   <div className="progress-cell"><div className="progress-meta"><b>{d.progress}%</b><span>{d.downloaded}</span></div><div className="progress-track"><span className={d.status==="completed"?"complete":""} style={{width:d.progress+"%"}}/></div></div>
-                  <div className="status-cell"><span className={"status-pill "+d.status}><i/>{d.status==="downloading"?"Downloading":d.status==="paused"?"Paused":"Completed"}</span></div>
-                  <div className="row-action" onClick={e=>e.stopPropagation()}><button className="icon-button tiny" title={d.status==="downloading"?"Pause":"Resume"} onClick={()=>toggle(d.id)}>{d.status==="downloading"?<Pause size={14}/>:<Play size={14}/>}</button><button className="icon-button tiny" title="More actions" onClick={()=>setToast("More download actions coming soon")}><MoreHorizontal size={16}/></button></div>
+                  <div className="status-cell"><StatusBadge status={d.status} /></div>
+                  <div className="row-action" onClick={e=>e.stopPropagation()}><IconButton size="sm" title={d.status==="downloading"?"Pause":"Resume"} aria-label={d.status==="downloading"?"Pause download":"Resume download"} onClick={()=>toggle(d.id)}>{d.status==="downloading"?<Pause size={14}/>:<Play size={14}/>}</IconButton><IconButton size="sm" title="More actions" aria-label="More download actions" onClick={()=>setToast("More download actions coming soon")}><MoreHorizontal size={16}/></IconButton></div>
                 </motion.div>)}
                 {filtered.length===0&&<div className="empty-state"><Search size={22}/><b>No matching downloads</b><span>Try another file name or clear your search.</span></div>}
               </div>
               <div className="panel-footer"><span><i className="live-dot"/>UPDATING IN REAL TIME</span><button onClick={()=>setPage("downloads")}>Open download manager <ArrowRight size={14}/></button></div>
             </div>
-            <div className="panel speed-panel"><div className="panel-heading"><div><div className="panel-title-row"><h2>Transfer speed</h2><span className="live-badge">LIVE</span></div><p>Your network, at a glance</p></div><button className="icon-button tiny" onClick={()=>setToast("Speed chart refreshed")}><MoreHorizontal size={17}/></button></div>
+            <div className="panel speed-panel"><div className="panel-heading"><div><div className="panel-title-row"><h2>Transfer speed</h2><span className="live-badge">LIVE</span></div><p>Your network, at a glance</p></div><IconButton size="sm" aria-label="More transfer speed actions" onClick={()=>setToast("Speed chart refreshed")}><MoreHorizontal size={17}/></IconButton></div>
               <SpeedGauge/><div className="speed-stats"><div><span>Peak speed</span><b>42.86 <small>MB/s</small></b></div><div><span>Average</span><b>24.12 <small>MB/s</small></b></div></div><div className="network-line"><span><Wifi size={14}/>Network stable</span><span>Latency <b>24 ms</b></span></div>
             </div>
           </section>
@@ -172,9 +173,9 @@ export default function App() {
 
     <AnimatePresence>{modal&&<motion.div className="modal-backdrop" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false);}}>
       <motion.div className="add-modal" initial={{opacity:0,y:18,scale:.97}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,y:12,scale:.98}} transition={{duration:.18}}>
-        <div className="modal-top"><div className="modal-icon"><ArrowDownToLine size={20}/></div><button className="icon-button" onClick={()=>setModal(false)} aria-label="Close"><X size={18}/></button></div>
+        <div className="modal-top"><div className="modal-icon"><ArrowDownToLine size={20}/></div><IconButton onClick={()=>setModal(false)} aria-label="Close"><X size={18}/></IconButton></div>
         <div className="modal-heading"><h2>Add a download</h2><p>Drop a link. FUZE handles the rest.</p></div>
-        <form onSubmit={addDownload}><label className="field-label" htmlFor="download-url">DOWNLOAD URL</label><div className="url-field"><Globe2 size={17}/><input id="download-url" autoFocus value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://example.com/your-file.zip"/><button type="button" title="Paste from clipboard" onClick={()=>setToast("Clipboard access will be connected in Tauri")}><FolderOpen size={16}/></button></div><div className="modal-hint"><ShieldCheck size={14}/>Links are checked before the download starts.</div><div className="modal-actions"><button type="button" className="secondary-button" onClick={()=>setModal(false)}>Cancel</button><button type="submit" className="primary-button"><ArrowDownToLine size={16}/>Start download</button></div></form>
+        <form onSubmit={addDownload}><label className="field-label" htmlFor="download-url">DOWNLOAD URL</label><div className="url-field"><Globe2 size={17}/><input id="download-url" autoFocus value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://example.com/your-file.zip"/><button type="button" title="Paste from clipboard" onClick={()=>setToast("Clipboard access will be connected in Tauri")}><FolderOpen size={16}/></button></div><div className="modal-hint"><ShieldCheck size={14}/>Links are checked before the download starts.</div><div className="modal-actions"><Button type="button" variant="secondary" onClick={()=>setModal(false)}>Cancel</Button><Button type="submit" variant="primary" leadingIcon={<ArrowDownToLine size={16}/>}>Start download</Button></div></form>
       </motion.div>
     </motion.div>}</AnimatePresence>
     <AnimatePresence>{toast&&<motion.div className="toast" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:8}}><CheckCircle2 size={16}/>{toast}</motion.div>}</AnimatePresence>
