@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Activity, ArrowDownToLine, ArrowLeft, CheckCircle2, Clock3, Copy,
-  FolderOpen, Gauge, HardDrive, Network, Pause, Play, RefreshCw,
+  Activity, ArrowDownToLine, ArrowLeft, CheckCircle2, Clock3,
+  FolderOpen, Gauge, HardDrive, Network, Pause, Play,
   ShieldCheck, Trash2, Wifi
 } from "lucide-react";
 import {
@@ -256,7 +256,7 @@ export function DownloadDetails({ download, onBack, onToggle, onRemove }: Downlo
         </div>
         <div className="detail-action-row">
           <Button variant="primary" leadingIcon={download.status === "downloading" ? <Pause size={16} /> : <Play size={16} />} disabled={download.status === "completed"} onClick={onToggle}>{download.status === "downloading" ? "Pause download" : download.status === "paused" ? "Resume download" : "Completed"}</Button>
-          <Button variant="secondary" leadingIcon={<RefreshCw size={15} />} disabled={download.status !== "paused"} onClick={onToggle}>Retry / Resume</Button>
+          <Button variant="secondary" leadingIcon={<FolderOpen size={15} />} disabled title="Folder access will be connected to the desktop engine">Show in folder</Button>
           <Button variant="secondary" leadingIcon={<Trash2 size={15} />} onClick={onRemove}>Remove from list</Button>
         </div>
       </div>
@@ -273,8 +273,8 @@ export function DownloadDetails({ download, onBack, onToggle, onRemove }: Downlo
             <div><span><Wifi size={13} /> Network latency</span><b>{previewSpeed > 0 ? "24 ms" : "—"}</b></div>
           </div>
           <div className="detail-meta-list">
-            <div><span>Source</span><b>{download.source}</b><IconButton size="sm" aria-label="Copy source address" onClick={() => navigator.clipboard?.writeText(download.source)}><Copy size={13} /></IconButton></div>
-            <div><span>Destination</span><b title={destination}>{destination}</b><IconButton size="sm" aria-label="Show destination folder" onClick={() => undefined}><FolderOpen size={13} /></IconButton></div>
+            <div><span>Source</span><b>{download.source}</b><span className="detail-meta-hint">Source URL</span></div>
+            <div><span>Destination</span><b title={destination}>{destination}</b><IconButton size="sm" aria-label="Show destination folder" title="Folder access will be connected to the desktop engine" disabled><FolderOpen size={13} /></IconButton></div>
             <div><span>Integrity check</span><b className="detail-integrity"><ShieldCheck size={13} /> Pending engine integration</b></div>
           </div>
         </section>
