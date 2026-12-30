@@ -6,7 +6,7 @@ import {
   FileArchive, FileAudio, FileImage, FileVideo, FolderOpen, Gauge, Globe2,
   HardDrive, History as HistoryIcon, Layers3, LayoutDashboard, ListFilter, Magnet, Moon, MoreHorizontal,
   Pause, Play, Plus, Search, Settings, ShieldCheck, Sun, Wifi, X, Zap, Sparkles,
-  Trash2, type LucideIcon
+  Trash2, RotateCcw, type LucideIcon
 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button, IconButton, SectionHeading, StatusBadge } from "./components/ui";
@@ -22,18 +22,19 @@ import { HistoryWorkspace, type ActivityRecord, type RemovedHistoryDownload } fr
 import { BackupWorkspace, type BackupPayload } from "./components/backup/BackupWorkspace";
 
 type PageKey = "overview" | "downloads" | "library" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "history" | "backup" | "settings";
-type DownloadStatus = "downloading" | "paused" | "completed";
+type DownloadStatus = "downloading" | "paused" | "completed" | "failed";
 type DownloadFilter = "all" | DownloadStatus;
 type DownloadSort = "recent" | "name" | "size" | "progress";
 type FileKind = "video" | "archive" | "image" | "audio" | "file";
-type DownloadItem = { id: string; name: string; kind: FileKind; size: string; downloaded: string; progress: number; status: DownloadStatus; source: string; tint: string };
+type DownloadItem = { id: string; name: string; kind: FileKind; size: string; downloaded: string; progress: number; status: DownloadStatus; source: string; tint: string; url?: string; addedAt?: number; retryCount?: number; errorMessage?: string; destination?: string };
 type NavLink = { key: PageKey; label: string; icon: LucideIcon; tag?: string; count?: string };
 
 const seed: DownloadItem[] = [
   { id:"1", name:"The Grand Budapest Hotel (2014).mkv", kind:"video", size:"2.84 GB", downloaded:"1.92 GB", progress:68, status:"downloading", source:"cdn.media-source.net", tint:"violet" },
   { id:"2", name:"Design_System_Assets_v4.zip", kind:"archive", size:"846 MB", downloaded:"312 MB", progress:37, status:"downloading", source:"assets.figma.com", tint:"orange" },
   { id:"3", name:"Product_Launch_Final_4K.mp4", kind:"video", size:"1.26 GB", downloaded:"756 MB", progress:60, status:"paused", source:"drive.google.com", tint:"blue" },
-  { id:"4", name:"Lightroom_Presets_Collection.rar", kind:"archive", size:"428 MB", downloaded:"428 MB", progress:100, status:"completed", source:"downloads.example.com", tint:"green" }
+  { id:"4", name:"Lightroom_Presets_Collection.rar", kind:"archive", size:"428 MB", downloaded:"428 MB", progress:100, status:"completed", source:"downloads.example.com", tint:"green" },
+  { id:"5", name:"Font_Collection_2026.zip", kind:"archive", size:"184 MB", downloaded:"0 B", progress:0, status:"failed", source:"assets.example.net", tint:"orange", retryCount:1, errorMessage:"The connection was interrupted before the file could be completed." }
 ];
 const chartData = [
   {time:"10:40",speed:15},{time:"10:42",speed:22},{time:"10:44",speed:19},{time:"10:46",speed:31},
@@ -78,6 +79,21 @@ function sizeInBytes(size: string): number {
   const unit = match[2].toUpperCase();
   const power = ["B", "KB", "MB", "GB", "TB"].indexOf(unit);
   return Number.isFinite(value) && power >= 0 ? value * Math.pow(1024, power) : -1;
+}
+
+function normalizeDownloadUrl(value: string): string {
+  const parsed = new URL(value); parsed.hash = "";
+  if ((parsed.protocol === "https:" && parsed.port === "443") || (parsed.protocol === "http:" && parsed.port === "80")) parsed.port = "";
+  return parsed.href;
+}
+function uniqueDownloadName(value: string, existing: DownloadItem[]): string {
+  const dot = value.lastIndexOf("."); const stem = dot > 0 ? value.slice(0, dot) : value; const extension = dot > 0 ? value.slice(dot) : "";
+  const names = new Set(existing.map(item => item.name.toLocaleLowerCase())); let index = 2; let candidate = stem + " (" + index + ")" + extension;
+  while (names.has(candidate.toLocaleLowerCase())) { index += 1; candidate = stem + " (" + index + ")" + extension; }
+  return candidate;
+}
+function kindForFilename(filename: string): FileKind {
+  return /\.(zip|rar|7z|tar|gz)$/i.test(filename) ? "archive" : /\.(m4a|mp3|wav|flac|aac|ogg)$/i.test(filename) ? "audio" : /\.(mp4|mkv|mov|webm|avi)$/i.test(filename) ? "video" : /\.(png|jpg|jpeg|webp|gif|svg)$/i.test(filename) ? "image" : "file";
 }
 
 function FileGlyph({kind,tint}:{kind:FileKind;tint:string}) {
@@ -192,11 +208,25 @@ export default function App() {
   };
   const toggle=(id:string)=>{
     const target=downloads.find(d=>d.id===id);
-    if(!target||target.status==="completed") return;
+    if(!target||(target.status!=="downloading"&&target.status!=="paused")) return;
     setDownloads(list=>list.map(d=>d.id===id?{...d,status:d.status==="downloading"?"paused":"downloading"}:d));
     recordActivity(target.status==="downloading"?"paused":"resumed",target.status==="downloading"?"Download paused":"Download resumed",target.name);
     setSelectedIds(ids=>ids.filter(value=>value!==id));
     setToast(target.status==="downloading"?"Download paused":"Download resumed");
+  };
+  const retryDownload=(id:string)=>{
+    const target=downloads.find(item=>item.id===id);
+    if(!target||target.status!=="failed")return;
+    setDownloads(list=>list.map(item=>item.id===id?{...item,status:"downloading",errorMessage:undefined,retryCount:(item.retryCount??0)+1}:item));
+    recordActivity("resumed","Download retry requested",target.name);
+    setToast("Retry queued in preview · engine not connected");
+  };
+  const retrySelected=()=>{
+    const targets=downloads.filter(item=>selectedIds.includes(item.id)&&item.status==="failed");
+    targets.forEach(item=>recordActivity("resumed","Download retry requested",item.name));
+    setDownloads(list=>list.map(item=>selectedIds.includes(item.id)&&item.status==="failed"?{...item,status:"downloading",errorMessage:undefined,retryCount:(item.retryCount??0)+1}:item));
+    setSelectedIds([]);
+    setToast(targets.length+" retries queued in preview · engine not connected");
   };
   const pauseSelected=()=>{
     const targets=downloads.filter(d=>selectedIds.includes(d.id)&&d.status==="downloading");
@@ -240,13 +270,22 @@ export default function App() {
     recordActivity("restored","Download restored to library",target.name);
     setToast("Preview item restored to library");
   };
-  const addDownload=(rawUrl:string,fileName:string)=>{
-    let parsed:URL;
-    try{parsed=new URL(rawUrl);}catch{setToast("That URL does not look valid");return;}
-    const filename=fileName.trim()||"New download";
-    const kind:FileKind=/\.(zip|rar|7z|tar)$/i.test(filename)?"archive":/\.m4a$/i.test(filename)?"audio":/\.(mp4|mkv|mov|webm)$/i.test(filename)?"video":"file";
-    const item:DownloadItem={id:String(Date.now()),name:filename,kind,size:"Awaiting engine",downloaded:"0 MB",progress:0,status:"downloading",source:parsed.hostname,tint:"violet"};
-    setDownloads(list=>[item,...list]);recordActivity("added","Download added to preview library",filename);setSelected(item.id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setModal(false);setToast("Added to preview list · engine not connected");
+  const addDownloads=(items:{url:string;fileName:string}[],strategy:"skip"|"rename")=>{
+    const working=[...downloads];const additions:DownloadItem[]=[];let skipped=0;let renamed=0;
+    items.forEach((entry,index)=>{
+      let parsed:URL;try{parsed=new URL(normalizeDownloadUrl(entry.url));}catch{skipped+=1;return;}
+      let filename=entry.fileName.trim()||"New download";const urlKey=normalizeDownloadUrl(parsed.href);
+      const urlDuplicate=working.some(item=>{if(item.url){try{return normalizeDownloadUrl(item.url)===urlKey;}catch{return false;}}return item.source.toLocaleLowerCase()===parsed.hostname.toLocaleLowerCase()&&item.name.toLocaleLowerCase()===filename.toLocaleLowerCase();});
+      const nameConflict=working.some(item=>item.name.toLocaleLowerCase()===filename.toLocaleLowerCase());
+      if((urlDuplicate||nameConflict)&&strategy==="skip"){skipped+=1;return;}
+      if(urlDuplicate||nameConflict){filename=uniqueDownloadName(filename,working);renamed+=1;}
+      const item:DownloadItem={id:String(Date.now())+"-"+index+"-"+Math.random().toString(36).slice(2,7),name:filename,kind:kindForFilename(filename),size:"Awaiting metadata",downloaded:"0 B",progress:0,status:"downloading",source:parsed.hostname,tint:"violet",url:urlKey,addedAt:Date.now(),retryCount:0};
+      additions.push(item);working.unshift(item);
+    });
+    if(additions.length===0){setToast("No new items added · all links were skipped");return;}
+    setDownloads(list=>[...additions,...list]);additions.forEach(item=>recordActivity("added","Download added to preview library",item.name));
+    setSelected(additions[0].id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setModal(false);
+    setToast("Added "+additions.length+" download"+(additions.length===1?"":"s")+(skipped?" · skipped "+skipped:"")+(renamed?" · renamed "+renamed:"")+" · preview only, engine not connected");
   };
 
   const current=meta[page];
@@ -276,7 +315,7 @@ export default function App() {
       <div className="content-scroll">
         {page!=="details"&&<div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions">{page==="overview"&&<Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button>}{(page==="overview"||page==="downloads"||page==="library"||page==="completed")&&<Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button>}</div></div>}
 
-        {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage(detailsReturnPage)} onToggle={()=>toggle(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage(detailsReturnPage);}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="library"||page==="completed"?<DownloadLibrary key={page} downloads={downloads} mode={page==="completed"?"completed":"all"} onOpen={id=>{setSelected(id);setDetailsReturnPage(page);setPage("details");}} onRemove={removeDownload} onAdd={()=>setModal(true)}/>:page==="settings"?<SettingsWorkspace preferences={preferences} onChange={changes=>setPreferences(current=>({...current,...changes}))} onReset={()=>{setPreferences({...APP_DEFAULT_PREFERENCES});setToast("Preferences restored to defaults");}} onToast={setToast}/>:page==="backup"?<BackupWorkspace preferences={preferences} downloads={downloads} activities={activities} removedDownloads={removedDownloads} queues={queues} onImport={(payload:BackupPayload)=>{setPreferences({...APP_DEFAULT_PREFERENCES,...payload.data.preferences} as AppPreferences);setDownloads(payload.data.downloads as DownloadItem[]);setActivities(payload.data.activities as ActivityRecord[]);setRemovedDownloads(payload.data.removedDownloads as RemovedHistoryDownload[]);setQueues(payload.data.queues as QueueRecord[]);setSelected("");setSelectedIds([]);setToast("Backup restored to this preview workspace");}} onToast={setToast}/>:page==="history"?<HistoryWorkspace downloads={downloads} removedDownloads={removedDownloads} events={activities} onRemove={removeDownload} onRestore={restoreDownload} onClearEvents={()=>{setActivities([]);setToast("Activity history cleared");}} onClearRemoved={()=>{setRemovedDownloads([]);setToast("Recently removed list cleared");}}/>:page==="overview"||page==="downloads"?<>
+        {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage(detailsReturnPage)} onToggle={()=>toggle(selectedDownload.id)} onRetry={()=>retryDownload(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage(detailsReturnPage);}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="library"||page==="completed"?<DownloadLibrary key={page} downloads={downloads} mode={page==="completed"?"completed":"all"} onOpen={id=>{setSelected(id);setDetailsReturnPage(page);setPage("details");}} onRemove={removeDownload} onAdd={()=>setModal(true)}/>:page==="settings"?<SettingsWorkspace preferences={preferences} onChange={changes=>setPreferences(current=>({...current,...changes}))} onReset={()=>{setPreferences({...APP_DEFAULT_PREFERENCES});setToast("Preferences restored to defaults");}} onToast={setToast}/>:page==="backup"?<BackupWorkspace preferences={preferences} downloads={downloads} activities={activities} removedDownloads={removedDownloads} queues={queues} onImport={(payload:BackupPayload)=>{setPreferences({...APP_DEFAULT_PREFERENCES,...payload.data.preferences} as AppPreferences);setDownloads(payload.data.downloads as DownloadItem[]);setActivities(payload.data.activities as ActivityRecord[]);setRemovedDownloads(payload.data.removedDownloads as RemovedHistoryDownload[]);setQueues(payload.data.queues as QueueRecord[]);setSelected("");setSelectedIds([]);setToast("Backup restored to this preview workspace");}} onToast={setToast}/>:page==="history"?<HistoryWorkspace downloads={downloads} removedDownloads={removedDownloads} events={activities} onRemove={removeDownload} onRestore={restoreDownload} onClearEvents={()=>{setActivities([]);setToast("Activity history cleared");}} onClearRemoved={()=>{setRemovedDownloads([]);setToast("Recently removed list cleared");}}/>:page==="overview"||page==="downloads"?<>
           <section className="metrics-grid" aria-label="Download library summary">
             <div className="metric-card"><div className="metric-top"><span>Active downloads</span><span className="metric-icon purple"><CloudDownload size={17}/></span></div><div className="metric-value">{String(active).padStart(2,"0")}<small> / {String(downloads.length).padStart(2,"0")}</small></div><div className="metric-foot"><b className="metric-positive">{active} running</b><span>Current library</span></div></div>
             <div className="metric-card"><div className="metric-top"><span>Paused</span><span className="metric-icon cyan"><Pause size={17}/></span></div><div className="metric-value">{String(paused).padStart(2,"0")}</div><div className="metric-foot"><span>Waiting to resume</span><span>Manual control</span></div></div>
@@ -288,7 +327,7 @@ export default function App() {
               <div className="panel-heading"><div><div className="panel-title-row"><h2>{page==="overview"?"Active downloads":"Your download library"}</h2><span className="count-pill">{displayDownloads.length}</span></div><p>{page==="overview"?"A quick view of transfers in progress.":"Search, organize and manage your downloads."}</p></div>{page==="overview"&&<button className="text-button" onClick={()=>setPage("downloads")}>View all <ArrowUpRight size={14}/></button>}</div>
               {page==="downloads"&&<div className="downloads-toolbar">
                 <div className="filter-tabs" role="group" aria-label="Filter downloads by status">
-                  {([{value:"all",label:"All",count:downloads.length},{value:"downloading",label:"Active",count:active},{value:"paused",label:"Paused",count:paused},{value:"completed",label:"Completed",count:completed}] as const).map(tab=><button type="button" key={tab.value} className={"filter-tab "+(statusFilter===tab.value?"active":"")} aria-pressed={statusFilter===tab.value} onClick={()=>{setStatusFilter(tab.value);setSelectedIds([]);}}>{tab.label}<span>{tab.count}</span></button>)}
+                  {([{value:"all",label:"All",count:downloads.length},{value:"downloading",label:"Active",count:active},{value:"paused",label:"Paused",count:paused},{value:"completed",label:"Completed",count:completed},{value:"failed",label:"Failed",count:downloads.filter(d=>d.status==="failed").length}] as const).map(tab=><button type="button" key={tab.value} className={"filter-tab "+(statusFilter===tab.value?"active":"")} aria-pressed={statusFilter===tab.value} onClick={()=>{setStatusFilter(tab.value);setSelectedIds([]);}}>{tab.label}<span>{tab.count}</span></button>)}
                 </div>
                 <label className="sort-control"><span>Sort by</span><span className="sort-select-wrap"><ArrowUpDown size={14}/><select aria-label="Sort downloads" value={sortBy} onChange={e=>{setSortBy(e.target.value as DownloadSort);setSelectedIds([]);}}><option value="recent">Recently added</option><option value="name">Name A–Z</option><option value="size">Largest first</option><option value="progress">Progress</option></select><ChevronDown size={13}/></span></label>
               </div>}
@@ -296,7 +335,7 @@ export default function App() {
                 <span className="bulk-selection"><b>{selectedIds.length}</b> selected</span>
                 <div className="bulk-actions">
                   {pausableSelected>0&&<Button variant="secondary" size="sm" leadingIcon={<Pause size={14}/>} onClick={pauseSelected}>Pause</Button>}
-                  {resumableSelected>0&&<Button variant="secondary" size="sm" leadingIcon={<Play size={14}/>} onClick={resumeSelected}>Resume</Button>}
+                  {resumableSelected>0&&<Button variant="secondary" size="sm" leadingIcon={<Play size={14}/>} onClick={resumeSelected}>Resume</Button>}{downloads.some(d=>selectedIds.includes(d.id)&&d.status==="failed")&&<Button variant="secondary" size="sm" leadingIcon={<RotateCcw size={14}/>} onClick={retrySelected}>Retry failed</Button>}
                   <Button variant="secondary" size="sm" leadingIcon={<Trash2 size={14}/>} onClick={removeSelected}>Remove</Button>
                   <button type="button" className="clear-selection" onClick={()=>setSelectedIds([])} aria-label="Clear selection"><X size={15}/></button>
                 </div>
@@ -307,7 +346,7 @@ export default function App() {
                   <div className="file-cell"><FileGlyph kind={d.kind} tint={d.tint}/><div className="file-name-wrap"><button type="button" className="download-name-button" aria-label={"Open details for "+d.name} title={d.name} onClick={e=>{e.stopPropagation();setSelected(d.id);setDetailsReturnPage("downloads");setPage("details");}}>{d.name}</button><span>{d.size}<i/> {d.source}</span></div></div>
                   <div className="progress-cell"><div className="progress-meta"><b>{d.progress}%</b><span>{d.downloaded}</span></div><div className="progress-track"><span className={d.status==="completed"?"complete":""} style={{width:d.progress+"%"}}/></div></div>
                   <div className="status-cell"><StatusBadge status={d.status} /></div>
-                  <div className="row-action" onClick={e=>e.stopPropagation()}><IconButton size="sm" title={d.status==="downloading"?"Pause":d.status==="paused"?"Resume":"Completed"} aria-label={d.status==="downloading"?"Pause download":d.status==="paused"?"Resume download":"Download completed"} disabled={d.status==="completed"} onClick={()=>toggle(d.id)}>{d.status==="downloading"?<Pause size={14}/>:<Play size={14}/>}</IconButton><IconButton size="sm" title="Remove from list" aria-label={"Remove "+d.name} onClick={()=>removeDownload(d.id)}><Trash2 size={15}/></IconButton></div>
+                  <div className="row-action" onClick={e=>e.stopPropagation()}><IconButton size="sm" title={d.status==="downloading"?"Pause":d.status==="paused"?"Resume":d.status==="failed"?"Retry":"Completed"} aria-label={d.status==="downloading"?"Pause download":d.status==="paused"?"Resume download":d.status==="failed"?"Retry download":"Download completed"} disabled={d.status==="completed"} onClick={()=>d.status==="failed"?retryDownload(d.id):toggle(d.id)}>{d.status==="downloading"?<Pause size={14}/>:d.status==="failed"?<RotateCcw size={14}/>:<Play size={14}/>}</IconButton><IconButton size="sm" title="Remove from list" aria-label={"Remove "+d.name} onClick={()=>removeDownload(d.id)}><Trash2 size={15}/></IconButton></div>
                 </motion.div>)}
                 {displayDownloads.length===0&&<div className="empty-state"><Search size={22}/><b>{search||statusFilter!=="all"?"No matching downloads":"Your download list is empty"}</b><span>{search||statusFilter!=="all"?"Try another search or reset the filters.":"Add a file URL to start building your library."}</span>{(search||statusFilter!=="all")&&<Button variant="secondary" size="sm" onClick={()=>{setSearch("");setStatusFilter("all");setSortBy("recent");setSelectedIds([]);}}>Clear filters</Button>}</div>}
               </div>
@@ -337,7 +376,7 @@ export default function App() {
       </div>
     </main>
 
-    <AnimatePresence>{modal&&<AddDownloadDialog onClose={()=>setModal(false)} onAdd={addDownload}/>}</AnimatePresence>
+    <AnimatePresence>{modal&&<AddDownloadDialog onClose={()=>setModal(false)} existingDownloads={downloads} onAddMany={addDownloads}/>}</AnimatePresence>
     <AnimatePresence>{toast&&<motion.div className="toast" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:8}}><CheckCircle2 size={16}/>{toast}</motion.div>}</AnimatePresence>
   </div>;
 }
