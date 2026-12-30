@@ -129,3 +129,10 @@ Phase F9 adds Vitest unit tests and runs them in GitHub Actions before the TypeS
 Phase F10 adds an application-level recovery boundary, guarded root mounting and strict backup import validation for record shapes, unique IDs, safe URLs, numeric ranges and collection limits. The automated suite now covers backup validation and the recovery boundary. See [the Phase F10 guide](docs/PHASE_F10_UI_RELIABILITY_QA.md).
 
 **Important:** CI does not replace hands-on browser, viewport, keyboard and assistive-technology checks; the manual F10 checklist remains to be run.
+
+
+## Native API Contract & Adapter Layer
+
+Phase F11 adds typed engine status, capability, download, and event contracts plus a transport-neutral adapter and a Tauri v2 transport. Browser mode remains explicitly unavailable and rejects native transfer actions. See [the Phase F11 guide](docs/PHASE_F11_NATIVE_ADAPTER_CONTRACTS.md).
+
+**Important:** command/event identifiers are a proposed handoff contract and must be confirmed with the Rust implementation. This frontend branch contains no native engine commands or actual transfer execution.
