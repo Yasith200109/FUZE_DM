@@ -151,7 +151,7 @@ export function QueueManager({ queues, onChange, downloads }: QueueManagerProps)
                 {["1", "2", "4", "8", "16"].map(value => <option key={value} value={value}>{value} connections</option>)}
               </select>
               {queueError && <p role="alert" className="phase5-form-error">{queueError}</p>}
-              <Button type="submit" block variant="primary" leadingIcon={<Check size={14} />}>Create queue</Button>
+              <Button type="submit" className="queue-create-submit" variant="primary" leadingIcon={<Check size={14} />}>Create queue</Button>
             </form>
           )}
 
