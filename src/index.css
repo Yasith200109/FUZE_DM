@@ -856,3 +856,76 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .status-pill.failed{color:#E08B8B;background:rgba(224,139,139,.1)}
 .f2-detail-failure{display:flex;align-items:center;gap:11px;margin-bottom:14px;padding:12px 14px;color:#E08B8B;border:1px solid rgba(224,139,139,.22);border-radius:10px;background:rgba(224,139,139,.055)}
 .f2-detail-failure>div{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}.f2-detail-failure b{color:var(--text);font-size:10px}.f2-detail-failure span{color:var(--muted);font-size:8px;line-height:1.5}.f2-detail-failure small{flex:0 0 auto;font-size:7px;font-weight:800}.f2-properties-panel{margin-top:14px;padding:17px}.f2-properties-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;margin-top:10px}.f2-properties-grid>div{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 0;border-bottom:1px solid var(--line)}.f2-properties-grid>div>span{color:var(--muted);font-size:8px}.f2-properties-grid>div>b{overflow-wrap:anywhere;color:var(--text);font-size:9px;font-weight:650;line-height:1.5}@media(max-width:620px){.f2-properties-grid{grid-template-columns:1fr}.f2-detail-failure{align-items:flex-start}.f2-detail-failure small{display:none}}
+
+
+/* F13 — analog transfer speed gauge alignment and responsive layout */
+.gauge-wrap{
+  position:relative;
+  display:flex;
+  width:100%;
+  max-width:270px;
+  flex-direction:column;
+  align-items:center;
+  gap:0;
+  margin:0 auto 8px;
+  padding:4px 0 9px;
+}
+.gauge-svg{
+  display:block;
+  width:min(100%,230px);
+  height:auto;
+  flex:0 1 auto;
+  overflow:visible;
+}
+.gauge-needle{
+  transform-origin:115px 126px;
+}
+.gauge-label{
+  fill:var(--muted);
+  font:9px 'DM Sans',sans-serif;
+}
+.gauge-reading{
+  position:static;
+  display:flex;
+  min-height:35px;
+  align-items:baseline;
+  justify-content:center;
+  gap:6px;
+  margin:0;
+  line-height:1;
+}
+.gauge-reading strong{
+  color:var(--text);
+  font:800 28px/1 'Manrope',sans-serif;
+  letter-spacing:-.055em;
+  font-variant-numeric:tabular-nums;
+}
+.gauge-reading span{
+  color:var(--muted);
+  font-size:10px;
+  font-weight:600;
+}
+.gauge-caption{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  margin-top:3px;
+  color:var(--muted);
+  font-size:7px;
+  font-weight:700;
+  letter-spacing:.13em;
+  line-height:1.4;
+}
+.gauge-caption .live-dot{
+  width:5px;
+  height:5px;
+  flex:0 0 auto;
+}
+@media(max-width:720px){
+  .gauge-wrap{max-width:250px}
+  .gauge-svg{width:min(100%,220px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .gauge-needle{transition:none!important}
+}
