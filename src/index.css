@@ -507,3 +507,7 @@
   .scheduler-editor-footer .fuze-button{flex:1}
 }
 @media(prefers-reduced-motion:reduce){.queue-group-card{transition:none}}
+
+.phase5-persistent-workspaces{min-width:0}
+.phase5-workspace-visible{display:block}
+.phase5-workspace-hidden{display:none}
