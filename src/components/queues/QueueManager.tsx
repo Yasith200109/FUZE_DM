@@ -15,7 +15,7 @@ export type QueueDownload = {
   name: string;
   size: string;
   progress: number;
-  status: "downloading" | "paused" | "completed";
+  status: "downloading" | "paused" | "completed" | "failed";
   source: string;
 };
 
