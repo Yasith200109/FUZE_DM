@@ -1,5 +1,5 @@
 import { useMemo, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
-import { ArrowDown, ArrowUp, Check, Clock3, Layers3, Pause, Play, Plus, Settings2, Trash2, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Clock3, Layers3, Pause, Play, Plus, Settings2, Zap } from "lucide-react";
 import { Button } from "../ui";
 
 export type QueueRecord = {
@@ -28,19 +28,12 @@ type QueueManagerProps = {
 const initialAssignments = (downloads: QueueDownload[]) =>
   Object.fromEntries(downloads.map((item, index) => [item.id, index === 0 ? "priority" : index === 2 ? "media" : "standard"]));
 
-const toneNames: Record<QueueRecord["tint"], string> = {
-  violet: "Violet",
-  cyan: "Cyan",
-  blue: "Blue",
-  orange: "Amber"
-};
-
 export function QueueManager({ queues, onChange, downloads }: QueueManagerProps) {
   const [selectedQueue, setSelectedQueue] = useState("priority");
   const [assignments, setAssignments] = useState<Record<string, string>>(() => initialAssignments(downloads));
   const [order, setOrder] = useState<Record<string, string[]>>(() =>
     Object.fromEntries(queues.map(queue => [queue.id, downloads.filter(item => (initialAssignments(downloads)[item.id] ?? "standard") === queue.id).map(item => item.id)])
-  );
+  ));
   const [creating, setCreating] = useState(false);
   const [queueName, setQueueName] = useState("");
   const [connectionCount, setConnectionCount] = useState("4");
