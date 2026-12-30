@@ -41,8 +41,8 @@ function isScheduleRules(value: unknown): value is ScheduleRule[] {
   return Array.isArray(value) && value.every(item => !!item && typeof item === "object" &&
     typeof item.id === "string" && typeof item.name === "string" && item.name.length <= 48 &&
     Array.isArray(item.days) && item.days.length > 0 && item.days.every(day => weekdays.some(option => option.id === day)) &&
-    typeof item.startTime === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(item.startTime) &&
-    typeof item.endTime === "string" && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(item.endTime) &&
+    typeof item.startTime === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(item.startTime) &&
+    typeof item.endTime === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(item.endTime) &&
     typeof item.queue === "string" && typeof item.bandwidth === "number" && Number.isFinite(item.bandwidth) &&
     item.bandwidth >= 0 && item.bandwidth <= 10000 &&
     (item.action === "start" || item.action === "pause") && typeof item.enabled === "boolean");
