@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { CalendarClock, Check, Clock3, Edit3, Gauge, Pause, Play, Plus, Trash2, X, Zap } from "lucide-react";
+import { CalendarClock, Check, Clock3, Edit3, Gauge, Layers3, Pause, Play, Plus, Trash2, X, Zap } from "lucide-react";
 import { Button } from "../ui";
 
 export type ScheduleRule = {
