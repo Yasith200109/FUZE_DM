@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, ArrowUpDown, Bell, CalendarClock,
@@ -11,6 +11,8 @@ import {
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button, IconButton, SectionHeading, StatusBadge } from "./components/ui";
 import { DownloadDetails } from "./components/downloads/DownloadDetails";
+import { AddDownloadDialog } from "./components/downloads/AddDownloadDialog";
+import { VideoGrabber } from "./components/video/VideoGrabber";
 
 type PageKey = "overview" | "downloads" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "settings";
 type DownloadStatus = "downloading" | "paused" | "completed";
@@ -93,7 +95,6 @@ export default function App() {
   const [selected,setSelected]=useState("1");
   const [search,setSearch]=useState("");
   const [modal,setModal]=useState(false);
-  const [url,setUrl]=useState("");
   const [theme,setTheme]=useState<"dark"|"light">("dark");
   const [toast,setToast]=useState("");
   const [expanded,setExpanded]=useState(false);
@@ -162,16 +163,13 @@ export default function App() {
     setToast(`${count} downloads removed from this list`);
   };
 
-  const addDownload=(e:FormEvent<HTMLFormElement>)=>{
-    e.preventDefault();
-    const clean=url.trim();
-    if(!/^https?:\/\//i.test(clean)){setToast("Enter a valid http or https URL");return;}
+  const addDownload=(rawUrl:string,fileName:string)=>{
     let parsed:URL;
-    try{parsed=new URL(clean);}catch{setToast("That URL does not look valid");return;}
-    const filename=decodeURIComponent(parsed.pathname.split("/").pop()||"New download");
-    const kind:FileKind=/\.(zip|rar|7z|tar)$/i.test(filename)?"archive":/\.(mp4|mkv|mov|webm)$/i.test(filename)?"video":"file";
-    const item:DownloadItem={id:String(Date.now()),name:filename,kind,size:"Detecting…",downloaded:"0 MB",progress:0,status:"downloading",source:parsed.hostname,tint:"violet"};
-    setDownloads(list=>[item,...list]);setSelected(item.id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setModal(false);setUrl("");setToast("Added to your download list");
+    try{parsed=new URL(rawUrl);}catch{setToast("That URL does not look valid");return;}
+    const filename=fileName.trim()||"New download";
+    const kind:FileKind=/\.(zip|rar|7z|tar)$/i.test(filename)?"archive":/\.(mp4|mkv|mov|webm|m4a)$/i.test(filename)?"video":"file";
+    const item:DownloadItem={id:String(Date.now()),name:filename,kind,size:"Awaiting engine",downloaded:"0 MB",progress:0,status:"downloading",source:parsed.hostname,tint:"violet"};
+    setDownloads(list=>[item,...list]);setSelected(item.id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setModal(false);setToast("Added to preview list · engine not connected");
   };
 
   const current=meta[page];
@@ -199,7 +197,7 @@ export default function App() {
       </header>
 
       <div className="content-scroll">
-        {page!=="details"&&<div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions">{page==="overview"&&<Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button>}<Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button></div></div>}
+        {page!=="details"&&<div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions">{page==="overview"&&<Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button>}{page!=="video"&&<Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button>}</div></div>}
 
         {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage("downloads")} onToggle={()=>toggle(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage("downloads");}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="settings"?<section className="settings-panel">
           <SectionHeading className="section-heading" title="Appearance" description="Make FUZE feel right at home." />
@@ -252,18 +250,18 @@ export default function App() {
             <div className="panel chart-panel"><div className="panel-heading"><div><h2>Speed history</h2><p>Sample network throughput · last 30 minutes</p></div><span className="range-label">LAST 30 MINUTES</span></div><div className="chart-legend"><span><i/>Download speed <b>26.58 MB/s</b></span><span>Peak <b>54.2 MB/s</b></span></div><div className="speed-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:8,right:4,left:-22,bottom:0}}><defs><linearGradient id="speedFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8B5CF6" stopOpacity={.28}/><stop offset="100%" stopColor="#8B5CF6" stopOpacity={.01}/></linearGradient></defs><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="time" axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}} interval={2} dy={9}/><YAxis axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}}/><Tooltip contentStyle={{background:"var(--tooltip)",border:"1px solid var(--line)",borderRadius:10,color:"var(--text)",fontSize:12}} formatter={(value)=>[String(value)+" MB/s","Speed"]}/><Area type="monotone" dataKey="speed" stroke="#9B7BFF" strokeWidth={2.2} fill="url(#speedFill)" activeDot={{r:4,fill:"#22D3EE",stroke:"var(--panel)"}}/></AreaChart></ResponsiveContainer></div></div>
             <div className="panel activity-panel"><div className="panel-heading"><div><h2>Recent activity</h2><p>Latest events in your workspace</p></div><button className="text-button" onClick={()=>setToast("Activity history is up to date")}>See all <ArrowUpRight size={14}/></button></div><div className="activity-list"><div className="activity-item"><span className="activity-icon success"><CheckCircle2 size={15}/></span><div><b>Download completed</b><span>Lightroom Presets Collection · 2 min ago</span></div><i/></div><div className="activity-item"><span className="activity-icon violet"><Zap size={15}/></span><div><b>Acceleration optimized</b><span>New connection route selected · 8 min ago</span></div><i/></div><div className="activity-item"><span className="activity-icon blue"><Pause size={15}/></span><div><b>Download paused</b><span>Product Launch Final · 14 min ago</span></div><i/></div></div></div>
           </section>
-        </>:<section className="coming-workspace"><div className="coming-visual"><div className="coming-orbit orbit-one"/><div className="coming-orbit orbit-two"/><div className="coming-core"><img src="/fuze-icon.svg" alt=""/></div><Sparkles size={21} className="spark spark-one"/><Zap size={18} className="spark spark-two"/></div><span className="eyebrow"><i className="eyebrow-pulse"/> FUZE WORKSPACE</span><h2>{current.title}</h2><p>{page==="video"?"Paste a media page URL to discover available formats and quality options.":page==="queues"?"Build smart download groups and control how transfers run together.":page==="scheduler"?"Set download windows, bandwidth rules and automatic actions.":"A dedicated workspace for managing peer-to-peer transfers."}</p><button className="primary-button" onClick={()=>page==="video"?setToast("Paste a supported video page URL to begin"):setModal(true)}>{page==="video"?<Magnet size={16}/>:<Plus size={16}/>}{page==="video"?"Add media URL":"Create new"}</button></section>}
+        </>:page==="video"?<VideoGrabber onQueue={(videoUrl,preset)=>{
+            const parsed=new URL(videoUrl);
+            const base=parsed.hostname.replace(/^www\./i,"").replace(/[^a-z0-9.-]/gi,"-");
+            const fileName=base+"_"+preset.id+"."+preset.extension;
+            const item:DownloadItem={id:String(Date.now()),name:fileName,kind:preset.extension==="m4a"?"audio":"video",size:preset.size.replace(/^≈\s*/,""),downloaded:"0 MB",progress:0,status:"downloading",source:parsed.hostname,tint:"violet"};
+            setDownloads(list=>[item,...list]);setSelected(item.id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setToast("Preview item queued · no media extracted");
+          }}/>:<section className="coming-workspace"><div className="coming-visual"><div className="coming-orbit orbit-one"/><div className="coming-orbit orbit-two"/><div className="coming-core"><img src="/fuze-icon.svg" alt=""/></div><Sparkles size={21} className="spark spark-one"/><Zap size={18} className="spark spark-two"/></div><span className="eyebrow"><i className="eyebrow-pulse"/> FUZE WORKSPACE</span><h2>{current.title}</h2><p>{page==="video"?"Paste a media page URL to discover available formats and quality options.":page==="queues"?"Build smart download groups and control how transfers run together.":page==="scheduler"?"Set download windows, bandwidth rules and automatic actions.":"A dedicated workspace for managing peer-to-peer transfers."}</p><button className="primary-button" onClick={()=>page==="video"?setToast("Paste a supported video page URL to begin"):setModal(true)}>{page==="video"?<Magnet size={16}/>:<Plus size={16}/>}{page==="video"?"Add media URL":"Create new"}</button></section>}
         <footer className="app-footer"><span>FUZE <b>0.1.0</b><i/>Split. Fuse. Done.</span><span><i className="footer-status"/>Preview mode · Engine not connected <i/>Built for speed</span></footer>
       </div>
     </main>
 
-    <AnimatePresence>{modal&&<motion.div className="modal-backdrop" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false);}}>
-      <motion.div className="add-modal" initial={{opacity:0,y:18,scale:.97}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0,y:12,scale:.98}} transition={{duration:.18}}>
-        <div className="modal-top"><div className="modal-icon"><ArrowDownToLine size={20}/></div><IconButton onClick={()=>setModal(false)} aria-label="Close"><X size={18}/></IconButton></div>
-        <div className="modal-heading"><h2>Add a download</h2><p>Drop a link. FUZE handles the rest.</p></div>
-        <form onSubmit={addDownload}><label className="field-label" htmlFor="download-url">DOWNLOAD URL</label><div className="url-field"><Globe2 size={17}/><input id="download-url" autoFocus value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://example.com/your-file.zip"/><button type="button" title="Paste from clipboard" onClick={()=>setToast("Clipboard access will be connected in Tauri")}><FolderOpen size={16}/></button></div><div className="modal-hint"><ShieldCheck size={14}/>Preview mode · Adds this link to the local download list.</div><div className="modal-actions"><Button type="button" variant="secondary" onClick={()=>setModal(false)}>Cancel</Button><Button type="submit" variant="primary" leadingIcon={<ArrowDownToLine size={16}/>}>Add to list</Button></div></form>
-      </motion.div>
-    </motion.div>}</AnimatePresence>
+    <AnimatePresence>{modal&&<AddDownloadDialog onClose={()=>setModal(false)} onAdd={addDownload}/>}</AnimatePresence>
     <AnimatePresence>{toast&&<motion.div className="toast" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:8}}><CheckCircle2 size={16}/>{toast}</motion.div>}</AnimatePresence>
   </div>;
 }
