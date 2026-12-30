@@ -263,11 +263,11 @@ export default function App() {
             const fileName=base+"_"+preset.id+"."+preset.extension;
             const item:DownloadItem={id:String(Date.now()),name:fileName,kind:preset.extension==="m4a"?"audio":"video",size:preset.size.replace(/^≈\s*/,""),downloaded:"0 MB",progress:0,status:"downloading",source:parsed.hostname,tint:"violet"};
             setDownloads(list=>[item,...list]);setSelected(item.id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setToast("Preview item queued · no media extracted");
-          }}/>:<>
-          <div hidden={page!=="queues"}><QueueManager queues={queues} onChange={setQueues} downloads={downloads}/></div>
-          <div hidden={page!=="scheduler"}><Scheduler queues={queues.map(queue=>queue.name)}/></div>
-          {page!=="queues"&&page!=="scheduler"&&<section className="coming-workspace"><div className="coming-visual"><div className="coming-orbit orbit-one"/><div className="coming-orbit orbit-two"/><div className="coming-core"><img src="/fuze-icon.svg" alt=""/></div><Sparkles size={21} className="spark spark-one"/><Zap size={18} className="spark spark-two"/></div><span className="eyebrow"><i className="eyebrow-pulse"/> FUZE WORKSPACE</span><h2>{current.title}</h2><p>A dedicated workspace for managing peer-to-peer transfers.</p><button className="primary-button" onClick={()=>setModal(true)}><Plus size={16}/>Create new</button></section>}
-        </>}
+          }}/>:page==="queues"||page==="scheduler"?null:<section className="coming-workspace"><div className="coming-visual"><div className="coming-orbit orbit-one"/><div className="coming-orbit orbit-two"/><div className="coming-core"><img src="/fuze-icon.svg" alt=""/></div><Sparkles size={21} className="spark spark-one"/><Zap size={18} className="spark spark-two"/></div><span className="eyebrow"><i className="eyebrow-pulse"/> FUZE WORKSPACE</span><h2>{current.title}</h2><p>A dedicated workspace for managing peer-to-peer transfers.</p><button className="primary-button" onClick={()=>setModal(true)}><Plus size={16}/>Create new</button></section>}
+        <div className="phase5-persistent-workspaces">
+          <div className={page==="queues"?"phase5-workspace-visible":"phase5-workspace-hidden"}><QueueManager queues={queues} onChange={setQueues} downloads={downloads}/></div>
+          <div className={page==="scheduler"?"phase5-workspace-visible":"phase5-workspace-hidden"}><Scheduler queues={queues.map(queue=>queue.name)}/></div>
+        </div>
         <footer className="app-footer"><span>FUZE <b>0.1.0</b><i/>Split. Fuse. Done.</span><span><i className="footer-status"/>Preview mode · Engine not connected <i/>Built for speed</span></footer>
       </div>
     </main>
