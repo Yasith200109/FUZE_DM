@@ -2,7 +2,6 @@ import {
   ENGINE_COMMANDS,
   ENGINE_EVENTS,
   NO_ENGINE_CAPABILITIES,
-  type EngineAdapter,
   type EngineAdapter as EngineAdapterContract,
   type EngineEventListener,
   type EngineEventName,
@@ -82,4 +81,4 @@ export function createEngineAdapter(transport: EngineTransport | null): EngineAd
   };
 }
 
-export type { EngineAdapter };
+export type { EngineAdapter } from "./contracts";
