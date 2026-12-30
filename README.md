@@ -43,3 +43,10 @@ Phase 4 introduces an enhanced direct-link dialog with HTTP/HTTPS validation, so
 Phase 5 adds interactive queue groups with per-queue connection-limit settings, enable/pause controls, download assignment and priority ordering, plus a recurring scheduler with weekly day selection, time windows, queue targets, bandwidth caps and start/pause actions. See [the Phase 5 guide](docs/PHASE_5_QUEUES_SCHEDULER.md) for the preview-state boundary and manual verification.
 
 **Important:** queue settings and scheduler rules are local frontend state only. They do not throttle network connections, reorder real transfers or run in the background. The native engine must persist these settings and enforce queue/scheduler actions through typed commands and events.
+
+
+## Torrent Manager
+
+Phase 6 adds a dedicated peer-to-peer workspace with local magnet URI / direct .torrent URL validation, categorized torrent jobs, progress and swarm-stat previews, queue filters, pause/resume/remove/recheck preview controls and an inspector panel. See [the Phase 6 guide](docs/PHASE_6_TORRENT_MANAGER.md) for the validation rules and backend boundary.
+
+**Important:** the torrent list and swarm figures are sample frontend state. Magnet links are parsed locally for their BitTorrent info hash and tracker-entry count; direct .torrent links are checked for URL shape only. FUZE does not contact trackers or DHT nodes, retrieve metadata, connect to peers, read torrent files, transfer pieces or seed payloads until the native BitTorrent engine is integrated.
