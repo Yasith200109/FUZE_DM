@@ -23,7 +23,7 @@ import { BackupWorkspace, type BackupPayload } from "./components/backup/BackupW
 import { readPersisted, writePersisted } from "./lib/persistence";
 import { createId } from "./lib/ids";
 import { normalizeHttpUrl } from "./lib/urls";
-import { clampGaugeSpeed, getGaugeNeedleRotation, getGaugeProgress, getGaugeTickAngle } from "./lib/speed-gauge";
+import { clampGaugeSpeed, getGaugeNeedleTip, getGaugeProgress, getGaugeTickAngle } from "./lib/speed-gauge";
 
 type PageKey = "overview" | "downloads" | "library" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "history" | "backup" | "settings";
 type DownloadStatus = "downloading" | "queued" | "paused" | "completed" | "failed";
@@ -161,7 +161,8 @@ function FileGlyph({kind,tint}:{kind:FileKind;tint:string}) {
 function SpeedGauge({speed=18.42}:{speed?:number}) {
   const safeSpeed = clampGaugeSpeed(speed);
   const progress = getGaugeProgress(safeSpeed);
-  const needleRotation = getGaugeNeedleRotation(safeSpeed);
+  const needleTip = getGaugeNeedleTip(progress, 115, 126, 76);
+  const needleHighlight = getGaugeNeedleTip(progress, 115, 126, 58);
 
   return <div className="gauge-wrap">
     <svg
@@ -201,10 +202,14 @@ function SpeedGauge({speed=18.42}:{speed?:number}) {
           strokeLinecap="round"
         />;
       })}
-      <g className="gauge-needle" transform={`rotate(${needleRotation} 115 126)`}>
-        <path d="M115 49 L111.5 122 L118.5 122 Z" fill="var(--text)"/>
-        <path d="M115 59 L115 116" stroke="#22D3EE" strokeWidth="1.5" strokeLinecap="round"/>
-      </g>
+      <line
+        x1="115" y1="126" x2={needleTip.x} y2={needleTip.y}
+        stroke="var(--text)" strokeWidth="4" strokeLinecap="round"
+      />
+      <line
+        x1="115" y1="126" x2={needleHighlight.x} y2={needleHighlight.y}
+        stroke="#22D3EE" strokeWidth="1.25" strokeLinecap="round"
+      />
       <circle cx="115" cy="126" r="7" fill="var(--text)"/>
       <circle cx="115" cy="126" r="3" fill="#22D3EE"/>
       <text x="24" y="148" className="gauge-label">0</text>
