@@ -4,7 +4,7 @@ import {
   Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, ArrowUpDown, Bell, CalendarClock,
   CheckCircle2, ChevronDown, ChevronRight, CircleHelp, CloudDownload,
   FileArchive, FileAudio, FileImage, FileVideo, FolderOpen, Gauge, Globe2,
-  HardDrive, Layers3, LayoutDashboard, ListFilter, Magnet, Moon, MoreHorizontal,
+  HardDrive, History as HistoryIcon, Layers3, LayoutDashboard, ListFilter, Magnet, Moon, MoreHorizontal,
   Pause, Play, Plus, Search, Settings, ShieldCheck, Sun, Wifi, X, Zap, Sparkles,
   Trash2, type LucideIcon
 } from "lucide-react";
@@ -17,8 +17,9 @@ import { QueueManager, type QueueRecord } from "./components/queues/QueueManager
 import { Scheduler } from "./components/scheduler/Scheduler";
 import { APP_DEFAULT_PREFERENCES, SettingsWorkspace, type AppPreferences } from "./components/settings/SettingsWorkspace";
 import { TorrentManager } from "./components/torrents/TorrentManager";
+import { HistoryWorkspace, type ActivityRecord, type RemovedHistoryDownload } from "./components/history/HistoryWorkspace";
 
-type PageKey = "overview" | "downloads" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "settings";
+type PageKey = "overview" | "downloads" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "history" | "settings";
 type DownloadStatus = "downloading" | "paused" | "completed";
 type DownloadFilter = "all" | DownloadStatus;
 type DownloadSort = "recent" | "name" | "size" | "progress";
@@ -46,6 +47,7 @@ const meta: Record<PageKey,{title:string;subtitle:string}> = {
   scheduler:{title:"Scheduler",subtitle:"Let FUZE work around your schedule."},
   torrents:{title:"Torrents",subtitle:"Manage peer-to-peer transfers in one workspace."},
   completed:{title:"Completed",subtitle:"Your finished downloads, ready when you are."},
+  history:{title:"History & Library",subtitle:"Review activity and manage recently removed preview items."},
   settings:{title:"Settings",subtitle:"Fine-tune the app, transfer defaults and desktop preferences."}
 };
 const groups:{title:string;items:NavLink[]}[] = [
@@ -58,7 +60,8 @@ const groups:{title:string;items:NavLink[]}[] = [
     {key:"queues",label:"Queues",icon:Layers3},
     {key:"scheduler",label:"Scheduler",icon:CalendarClock},
     {key:"torrents",label:"Torrents",icon:Globe2},
-    {key:"completed",label:"Completed",icon:CheckCircle2}
+    {key:"completed",label:"Completed",icon:CheckCircle2},
+    {key:"history",label:"History",icon:HistoryIcon}
   ]}
 ];
 
@@ -96,6 +99,20 @@ function SpeedGauge({speed=18.42}:{speed?:number}) {
 export default function App() {
   const [page,setPage]=useState<PageKey>("overview");
   const [downloads,setDownloads]=useState(seed);
+  const [activities,setActivities]=useState<ActivityRecord[]>(()=>{
+    try {
+      const stored=typeof window!=="undefined"?window.localStorage.getItem("fuze.activity.v1"):null;
+      const parsed=stored?JSON.parse(stored):[];
+      return Array.isArray(parsed)?parsed.slice(0,250):[];
+    } catch { return []; }
+  });
+  const [removedDownloads,setRemovedDownloads]=useState<RemovedHistoryDownload[]>(()=>{
+    try {
+      const stored=typeof window!=="undefined"?window.localStorage.getItem("fuze.removed-downloads.v1"):null;
+      const parsed=stored?JSON.parse(stored):[];
+      return Array.isArray(parsed)?parsed.slice(0,100):[];
+    } catch { return []; }
+  });
   const [selected,setSelected]=useState("1");
   const [search,setSearch]=useState("");
   const [modal,setModal]=useState(false);
@@ -127,9 +144,19 @@ export default function App() {
     root.style.setProperty("--fuze-accent-rgb",palette[preferences.accent].rgb);
     try { window.localStorage.setItem("fuze.preferences.v1",JSON.stringify(preferences)); } catch { /* Preferences remain available for this session if storage is unavailable. */ }
   },[preferences]);
+  useEffect(()=>{
+    try { window.localStorage.setItem("fuze.activity.v1",JSON.stringify(activities)); } catch { /* Activity remains in memory for this session if storage is unavailable. */ }
+  },[activities]);
+  useEffect(()=>{
+    try { window.localStorage.setItem("fuze.removed-downloads.v1",JSON.stringify(removedDownloads)); } catch { /* Recently removed items remain in memory for this session if storage is unavailable. */ }
+  },[removedDownloads]);
   useEffect(()=>{if(!toast)return;const timer=window.setTimeout(()=>setToast(""),2600);return()=>window.clearTimeout(timer);},[toast]);
   useEffect(()=>{const onKeyDown=(event:KeyboardEvent)=>{const mod=event.metaKey||event.ctrlKey;if(mod&&event.key.toLowerCase()==="n"){event.preventDefault();setModal(true);}if(mod&&event.key.toLowerCase()==="k"){event.preventDefault();document.querySelector<HTMLInputElement>(".search-box input")?.focus();}if(event.key==="Escape")setModal(false);};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);},[]);
 
+  const recordActivity=(kind:ActivityRecord["kind"],title:string,detail:string)=>{
+    const event:ActivityRecord={id:String(Date.now())+"-"+Math.random().toString(36).slice(2,8),kind,title,detail,timestamp:Date.now()};
+    setActivities(list=>[event,...list].slice(0,250));
+  };
   const active=downloads.filter(d=>d.status==="downloading").length;
   const paused=downloads.filter(d=>d.status==="paused").length;
   const completed=downloads.filter(d=>d.status==="completed").length;
@@ -160,40 +187,59 @@ export default function App() {
     const target=downloads.find(d=>d.id===id);
     if(!target||target.status==="completed") return;
     setDownloads(list=>list.map(d=>d.id===id?{...d,status:d.status==="downloading"?"paused":"downloading"}:d));
+    recordActivity(target.status==="downloading"?"paused":"resumed",target.status==="downloading"?"Download paused":"Download resumed",target.name);
     setSelectedIds(ids=>ids.filter(value=>value!==id));
     setToast(target.status==="downloading"?"Download paused":"Download resumed");
   };
   const pauseSelected=()=>{
+    const targets=downloads.filter(d=>selectedIds.includes(d.id)&&d.status==="downloading");
+    targets.forEach(d=>recordActivity("paused","Download paused",d.name));
     setDownloads(list=>list.map(d=>selectedIds.includes(d.id)&&d.status==="downloading"?{...d,status:"paused"}:d));
     setSelectedIds([]);
     setToast("Selected downloads paused");
   };
   const resumeSelected=()=>{
+    const targets=downloads.filter(d=>selectedIds.includes(d.id)&&d.status==="paused");
+    targets.forEach(d=>recordActivity("resumed","Download resumed",d.name));
     setDownloads(list=>list.map(d=>selectedIds.includes(d.id)&&d.status==="paused"?{...d,status:"downloading"}:d));
     setSelectedIds([]);
     setToast("Selected downloads resumed");
   };
   const removeDownload=(id:string)=>{
+    const target=downloads.find(d=>d.id===id);
+    if(target){const removedAt=Date.now();setRemovedDownloads(list=>[{...target,removedAt},...list].slice(0,100));recordActivity("removed","Moved to recently removed",target.name);}
     setDownloads(list=>list.filter(d=>d.id!==id));
     setSelectedIds(ids=>ids.filter(value=>value!==id));
     setSelected(current=>current===id?"":current);
     setToast("Download removed from this list");
   };
   const removeSelected=()=>{
-    const count=selectedIds.length;
+    const targets=downloads.filter(d=>selectedIds.includes(d.id));
+    const count=targets.length;
+    const removedAt=Date.now();
+    setRemovedDownloads(list=>[...targets.map(item=>({...item,removedAt})),...list].slice(0,100));
+    targets.forEach(item=>recordActivity("removed","Moved to recently removed",item.name));
     setDownloads(list=>list.filter(d=>!selectedIds.includes(d.id)));
     setSelectedIds([]);
     setSelected(current=>selectedIds.includes(current)?"":current);
     setToast(`${count} downloads removed from this list`);
   };
 
+  const restoreDownload=(id:string)=>{
+    const target=removedDownloads.find(item=>item.id===id);
+    if(!target)return;
+    setDownloads(list=>list.some(item=>item.id===target.id)?list:[target,...list]);
+    setRemovedDownloads(list=>list.filter(item=>item.id!==id));
+    recordActivity("restored","Download restored to library",target.name);
+    setToast("Preview item restored to library");
+  };
   const addDownload=(rawUrl:string,fileName:string)=>{
     let parsed:URL;
     try{parsed=new URL(rawUrl);}catch{setToast("That URL does not look valid");return;}
     const filename=fileName.trim()||"New download";
     const kind:FileKind=/\.(zip|rar|7z|tar)$/i.test(filename)?"archive":/\.m4a$/i.test(filename)?"audio":/\.(mp4|mkv|mov|webm)$/i.test(filename)?"video":"file";
     const item:DownloadItem={id:String(Date.now()),name:filename,kind,size:"Awaiting engine",downloaded:"0 MB",progress:0,status:"downloading",source:parsed.hostname,tint:"violet"};
-    setDownloads(list=>[item,...list]);setSelected(item.id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setModal(false);setToast("Added to preview list · engine not connected");
+    setDownloads(list=>[item,...list]);recordActivity("added","Download added to preview library",filename);setSelected(item.id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setModal(false);setToast("Added to preview list · engine not connected");
   };
 
   const current=meta[page];
@@ -223,7 +269,7 @@ export default function App() {
       <div className="content-scroll">
         {page!=="details"&&<div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions">{page==="overview"&&<Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button>}{(page==="overview"||page==="downloads"||page==="completed")&&<Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button>}</div></div>}
 
-        {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage("downloads")} onToggle={()=>toggle(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage("downloads");}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="settings"?<SettingsWorkspace preferences={preferences} onChange={changes=>setPreferences(current=>({...current,...changes}))} onReset={()=>{setPreferences({...APP_DEFAULT_PREFERENCES});setToast("Preferences restored to defaults");}} onToast={setToast}/>:page==="overview"||page==="downloads"||page==="completed"?<>
+        {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage("downloads")} onToggle={()=>toggle(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage("downloads");}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="settings"?<SettingsWorkspace preferences={preferences} onChange={changes=>setPreferences(current=>({...current,...changes}))} onReset={()=>{setPreferences({...APP_DEFAULT_PREFERENCES});setToast("Preferences restored to defaults");}} onToast={setToast}/>:page==="history"?<HistoryWorkspace downloads={downloads} removedDownloads={removedDownloads} events={activities} onRemove={removeDownload} onRestore={restoreDownload} onClearEvents={()=>{setActivities([]);setToast("Activity history cleared");}} onClearRemoved={()=>{setRemovedDownloads([]);setToast("Recently removed list cleared");}}/>:page==="overview"||page==="downloads"||page==="completed"?<>
           <section className="metrics-grid" aria-label="Download library summary">
             <div className="metric-card"><div className="metric-top"><span>Active downloads</span><span className="metric-icon purple"><CloudDownload size={17}/></span></div><div className="metric-value">{String(active).padStart(2,"0")}<small> / {String(downloads.length).padStart(2,"0")}</small></div><div className="metric-foot"><b className="metric-positive">{active} running</b><span>Current library</span></div></div>
             <div className="metric-card"><div className="metric-top"><span>Paused</span><span className="metric-icon cyan"><Pause size={17}/></span></div><div className="metric-value">{String(paused).padStart(2,"0")}</div><div className="metric-foot"><span>Waiting to resume</span><span>Manual control</span></div></div>
@@ -266,14 +312,14 @@ export default function App() {
           </section>
           <section className="bottom-grid">
             <div className="panel chart-panel"><div className="panel-heading"><div><h2>Speed history</h2><p>Sample network throughput · last 30 minutes</p></div><span className="range-label">LAST 30 MINUTES</span></div><div className="chart-legend"><span><i/>Download speed <b>26.58 MB/s</b></span><span>Peak <b>54.2 MB/s</b></span></div><div className="speed-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:8,right:4,left:-22,bottom:0}}><defs><linearGradient id="speedFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8B5CF6" stopOpacity={.28}/><stop offset="100%" stopColor="#8B5CF6" stopOpacity={.01}/></linearGradient></defs><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="time" axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}} interval={2} dy={9}/><YAxis axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}}/><Tooltip contentStyle={{background:"var(--tooltip)",border:"1px solid var(--line)",borderRadius:10,color:"var(--text)",fontSize:12}} formatter={(value)=>[String(value)+" MB/s","Speed"]}/><Area type="monotone" dataKey="speed" stroke="#9B7BFF" strokeWidth={2.2} fill="url(#speedFill)" activeDot={{r:4,fill:"#22D3EE",stroke:"var(--panel)"}}/></AreaChart></ResponsiveContainer></div></div>
-            <div className="panel activity-panel"><div className="panel-heading"><div><h2>Recent activity</h2><p>Latest events in your workspace</p></div><button className="text-button" onClick={()=>setToast("Activity history is up to date")}>See all <ArrowUpRight size={14}/></button></div><div className="activity-list"><div className="activity-item"><span className="activity-icon success"><CheckCircle2 size={15}/></span><div><b>Download completed</b><span>Lightroom Presets Collection · 2 min ago</span></div><i/></div><div className="activity-item"><span className="activity-icon violet"><Zap size={15}/></span><div><b>Acceleration optimized</b><span>New connection route selected · 8 min ago</span></div><i/></div><div className="activity-item"><span className="activity-icon blue"><Pause size={15}/></span><div><b>Download paused</b><span>Product Launch Final · 14 min ago</span></div><i/></div></div></div>
+            <div className="panel activity-panel"><div className="panel-heading"><div><h2>Recent activity</h2><p>Latest events in your workspace</p></div><button className="text-button" onClick={()=>setPage("history")}>See all <ArrowUpRight size={14}/></button></div><div className="activity-list">{activities.slice(0,3).map(event=><div className="activity-item" key={event.id}><span className={"activity-icon "+(event.kind==="paused"?"blue":event.kind==="removed"?"violet":event.kind==="restored"||event.kind==="resumed"?"success":"success")}><Activity size={15}/></span><div><b>{event.title}</b><span>{event.detail} · {new Date(event.timestamp).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</span></div><i/></div>)}{activities.length===0&&<div className="activity-item"><span className="activity-icon violet"><Activity size={15}/></span><div><b>No activity yet</b><span>Actions in the preview workspace will appear here.</span></div></div>}</div></div>
           </section>
         </>:page==="video"?<VideoGrabber onQueue={(videoUrl,preset)=>{
             const parsed=new URL(videoUrl);
             const base=parsed.hostname.replace(/^www\./i,"").replace(/[^a-z0-9.-]/gi,"-");
             const fileName=base+"_"+preset.id+"."+preset.extension;
             const item:DownloadItem={id:String(Date.now()),name:fileName,kind:preset.extension==="m4a"?"audio":"video",size:preset.size.replace(/^≈\s*/,""),downloaded:"0 MB",progress:0,status:"downloading",source:parsed.hostname,tint:"violet"};
-            setDownloads(list=>[item,...list]);setSelected(item.id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setToast("Preview item queued · no media extracted");
+            setDownloads(list=>[item,...list]);recordActivity("queued","Video preview added to queue",fileName);setSelected(item.id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setToast("Preview item queued · no media extracted");
           }}/>:page==="queues"||page==="scheduler"||page==="torrents"?null:<section className="coming-workspace"><div className="coming-visual"><div className="coming-orbit orbit-one"/><div className="coming-orbit orbit-two"/><div className="coming-core"><img src="/fuze-icon.svg" alt=""/></div><Sparkles size={21} className="spark spark-one"/><Zap size={18} className="spark spark-two"/></div><span className="eyebrow"><i className="eyebrow-pulse"/> FUZE WORKSPACE</span><h2>{current.title}</h2><p>A dedicated workspace for managing peer-to-peer transfers.</p><button className="primary-button" onClick={()=>setModal(true)}><Plus size={16}/>Create new</button></section>}
         <div className="phase5-persistent-workspaces">
           <div className={page==="queues"?"phase5-workspace-visible":"phase5-workspace-hidden"}><QueueManager queues={queues} onChange={setQueues} downloads={downloads}/></div>
