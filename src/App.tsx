@@ -22,7 +22,7 @@ import { HistoryWorkspace, type ActivityRecord, type RemovedHistoryDownload } fr
 import { BackupWorkspace, type BackupPayload } from "./components/backup/BackupWorkspace";
 
 type PageKey = "overview" | "downloads" | "library" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "history" | "backup" | "settings";
-type DownloadStatus = "downloading" | "paused" | "completed" | "failed";
+type DownloadStatus = "downloading" | "queued" | "paused" | "completed" | "failed";
 type DownloadFilter = "all" | DownloadStatus;
 type DownloadSort = "recent" | "name" | "size" | "progress";
 type FileKind = "video" | "archive" | "image" | "audio" | "file";
@@ -198,7 +198,7 @@ export default function App() {
   const selectedVisibleCount=displayDownloads.filter(d=>selectedIds.includes(d.id)).length;
   const allVisibleSelected=displayDownloads.length>0&&selectedVisibleCount===displayDownloads.length;
   const pausableSelected=downloads.filter(d=>selectedIds.includes(d.id)&&d.status==="downloading").length;
-  const resumableSelected=downloads.filter(d=>selectedIds.includes(d.id)&&d.status==="paused").length;
+  const resumableSelected=downloads.filter(d=>selectedIds.includes(d.id)&&(d.status==="paused"||d.status==="queued")).length;
   const toggleSelection=(id:string)=>{
     setSelectedIds(ids=>ids.includes(id)?ids.filter(value=>value!==id):[...ids,id]);
   };
@@ -208,7 +208,7 @@ export default function App() {
   };
   const toggle=(id:string)=>{
     const target=downloads.find(d=>d.id===id);
-    if(!target||(target.status!=="downloading"&&target.status!=="paused")) return;
+    if(!target||(target.status!=="downloading"&&target.status!=="paused"&&target.status!=="queued")) return;
     setDownloads(list=>list.map(d=>d.id===id?{...d,status:d.status==="downloading"?"paused":"downloading"}:d));
     recordActivity(target.status==="downloading"?"paused":"resumed",target.status==="downloading"?"Download paused":"Download resumed",target.name);
     setSelectedIds(ids=>ids.filter(value=>value!==id));
@@ -236,11 +236,11 @@ export default function App() {
     setToast("Selected downloads paused");
   };
   const resumeSelected=()=>{
-    const targets=downloads.filter(d=>selectedIds.includes(d.id)&&d.status==="paused");
-    targets.forEach(d=>recordActivity("resumed","Download resumed",d.name));
-    setDownloads(list=>list.map(d=>selectedIds.includes(d.id)&&d.status==="paused"?{...d,status:"downloading"}:d));
+    const targets=downloads.filter(d=>selectedIds.includes(d.id)&&(d.status==="paused"||d.status==="queued"));
+    targets.forEach(d=>recordActivity("resumed","Download started from queue",d.name));
+    setDownloads(list=>list.map(d=>selectedIds.includes(d.id)&&(d.status==="paused"||d.status==="queued")?{...d,status:"downloading"}:d));
     setSelectedIds([]);
-    setToast("Selected downloads resumed");
+    setToast("Selected preview downloads started");
   };
   const removeDownload=(id:string)=>{
     const target=downloads.find(d=>d.id===id);
@@ -327,7 +327,7 @@ export default function App() {
               <div className="panel-heading"><div><div className="panel-title-row"><h2>{page==="overview"?"Active downloads":"Your download library"}</h2><span className="count-pill">{displayDownloads.length}</span></div><p>{page==="overview"?"A quick view of transfers in progress.":"Search, organize and manage your downloads."}</p></div>{page==="overview"&&<button className="text-button" onClick={()=>setPage("downloads")}>View all <ArrowUpRight size={14}/></button>}</div>
               {page==="downloads"&&<div className="downloads-toolbar">
                 <div className="filter-tabs" role="group" aria-label="Filter downloads by status">
-                  {([{value:"all",label:"All",count:downloads.length},{value:"downloading",label:"Active",count:active},{value:"paused",label:"Paused",count:paused},{value:"completed",label:"Completed",count:completed},{value:"failed",label:"Failed",count:downloads.filter(d=>d.status==="failed").length}] as const).map(tab=><button type="button" key={tab.value} className={"filter-tab "+(statusFilter===tab.value?"active":"")} aria-pressed={statusFilter===tab.value} onClick={()=>{setStatusFilter(tab.value);setSelectedIds([]);}}>{tab.label}<span>{tab.count}</span></button>)}
+                  {([{value:"all",label:"All",count:downloads.length},{value:"downloading",label:"Active",count:active},{value:"queued",label:"Queued",count:downloads.filter(d=>d.status==="queued").length},{value:"paused",label:"Paused",count:paused},{value:"completed",label:"Completed",count:completed},{value:"failed",label:"Failed",count:downloads.filter(d=>d.status==="failed").length}] as const).map(tab=><button type="button" key={tab.value} className={"filter-tab "+(statusFilter===tab.value?"active":"")} aria-pressed={statusFilter===tab.value} onClick={()=>{setStatusFilter(tab.value);setSelectedIds([]);}}>{tab.label}<span>{tab.count}</span></button>)}
                 </div>
                 <label className="sort-control"><span>Sort by</span><span className="sort-select-wrap"><ArrowUpDown size={14}/><select aria-label="Sort downloads" value={sortBy} onChange={e=>{setSortBy(e.target.value as DownloadSort);setSelectedIds([]);}}><option value="recent">Recently added</option><option value="name">Name A–Z</option><option value="size">Largest first</option><option value="progress">Progress</option></select><ChevronDown size={13}/></span></label>
               </div>}
@@ -346,7 +346,7 @@ export default function App() {
                   <div className="file-cell"><FileGlyph kind={d.kind} tint={d.tint}/><div className="file-name-wrap"><button type="button" className="download-name-button" aria-label={"Open details for "+d.name} title={d.name} onClick={e=>{e.stopPropagation();setSelected(d.id);setDetailsReturnPage("downloads");setPage("details");}}>{d.name}</button><span>{d.size}<i/> {d.source}</span></div></div>
                   <div className="progress-cell"><div className="progress-meta"><b>{d.progress}%</b><span>{d.downloaded}</span></div><div className="progress-track"><span className={d.status==="completed"?"complete":""} style={{width:d.progress+"%"}}/></div></div>
                   <div className="status-cell"><StatusBadge status={d.status} /></div>
-                  <div className="row-action" onClick={e=>e.stopPropagation()}><IconButton size="sm" title={d.status==="downloading"?"Pause":d.status==="paused"?"Resume":d.status==="failed"?"Retry":"Completed"} aria-label={d.status==="downloading"?"Pause download":d.status==="paused"?"Resume download":d.status==="failed"?"Retry download":"Download completed"} disabled={d.status==="completed"} onClick={()=>d.status==="failed"?retryDownload(d.id):toggle(d.id)}>{d.status==="downloading"?<Pause size={14}/>:d.status==="failed"?<RotateCcw size={14}/>:<Play size={14}/>}</IconButton><IconButton size="sm" title="Remove from list" aria-label={"Remove "+d.name} onClick={()=>removeDownload(d.id)}><Trash2 size={15}/></IconButton></div>
+                  <div className="row-action" onClick={e=>e.stopPropagation()}><IconButton size="sm" title={d.status==="downloading"?"Pause":d.status==="paused"?"Resume":d.status==="queued"?"Start queued download":d.status==="failed"?"Retry":"Completed"} aria-label={d.status==="downloading"?"Pause download":d.status==="paused"?"Resume download":d.status==="queued"?"Start queued download":d.status==="failed"?"Retry download":"Download completed"} disabled={d.status==="completed"} onClick={()=>d.status==="failed"?retryDownload(d.id):toggle(d.id)}>{d.status==="downloading"?<Pause size={14}/>:d.status==="failed"?<RotateCcw size={14}/>:<Play size={14}/>}</IconButton><IconButton size="sm" title="Remove from list" aria-label={"Remove "+d.name} onClick={()=>removeDownload(d.id)}><Trash2 size={15}/></IconButton></div>
                 </motion.div>)}
                 {displayDownloads.length===0&&<div className="empty-state"><Search size={22}/><b>{search||statusFilter!=="all"?"No matching downloads":"Your download list is empty"}</b><span>{search||statusFilter!=="all"?"Try another search or reset the filters.":"Add a file URL to start building your library."}</span>{(search||statusFilter!=="all")&&<Button variant="secondary" size="sm" onClick={()=>{setSearch("");setStatusFilter("all");setSortBy("recent");setSelectedIds([]);}}>Clear filters</Button>}</div>}
               </div>
@@ -360,12 +360,11 @@ export default function App() {
             <div className="panel chart-panel"><div className="panel-heading"><div><h2>Speed history</h2><p>Sample network throughput · last 30 minutes</p></div><span className="range-label">LAST 30 MINUTES</span></div><div className="chart-legend"><span><i/>Download speed <b>26.58 MB/s</b></span><span>Peak <b>54.2 MB/s</b></span></div><div className="speed-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:8,right:4,left:-22,bottom:0}}><defs><linearGradient id="speedFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8B5CF6" stopOpacity={.28}/><stop offset="100%" stopColor="#8B5CF6" stopOpacity={.01}/></linearGradient></defs><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="time" axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}} interval={2} dy={9}/><YAxis axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}}/><Tooltip contentStyle={{background:"var(--tooltip)",border:"1px solid var(--line)",borderRadius:10,color:"var(--text)",fontSize:12}} formatter={(value)=>[String(value)+" MB/s","Speed"]}/><Area type="monotone" dataKey="speed" stroke="#9B7BFF" strokeWidth={2.2} fill="url(#speedFill)" activeDot={{r:4,fill:"#22D3EE",stroke:"var(--panel)"}}/></AreaChart></ResponsiveContainer></div></div>
             <div className="panel activity-panel"><div className="panel-heading"><div><h2>Recent activity</h2><p>Latest events in your workspace</p></div><button className="text-button" onClick={()=>setPage("history")}>See all <ArrowUpRight size={14}/></button></div><div className="activity-list">{activities.slice(0,3).map(event=><div className="activity-item" key={event.id}><span className={"activity-icon "+(event.kind==="paused"?"blue":event.kind==="removed"?"violet":event.kind==="restored"||event.kind==="resumed"?"success":"success")}><Activity size={15}/></span><div><b>{event.title}</b><span>{event.detail} · {new Date(event.timestamp).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</span></div><i/></div>)}{activities.length===0&&<div className="activity-item"><span className="activity-icon violet"><Activity size={15}/></span><div><b>No activity yet</b><span>Actions in the preview workspace will appear here.</span></div></div>}</div></div>
           </section>
-        </>:page==="video"?<VideoGrabber onQueue={(videoUrl,preset)=>{
+        </>:page==="video"?<VideoGrabber onQueue={(videoUrl,preset,requestedFileName)=>{
             const parsed=new URL(videoUrl);
-            const base=parsed.hostname.replace(/^www\./i,"").replace(/[^a-z0-9.-]/gi,"-");
-            const fileName=base+"_"+preset.id+"."+preset.extension;
-            const item:DownloadItem={id:String(Date.now()),name:fileName,kind:preset.extension==="m4a"?"audio":"video",size:preset.size.replace(/^≈\s*/,""),downloaded:"0 MB",progress:0,status:"downloading",source:parsed.hostname,tint:"violet"};
-            setDownloads(list=>[item,...list]);recordActivity("queued","Video preview added to queue",fileName);setSelected(item.id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setToast("Preview item queued · no media extracted");
+            const fileName=uniqueDownloadName(requestedFileName,downloads);
+            const item:DownloadItem={id:String(Date.now()),name:fileName,kind:preset.extension==="m4a"?"audio":"video",size:preset.size.replace(/^≈\s*/,""),downloaded:"0 B",progress:0,status:"queued",source:parsed.hostname,tint:"violet",url:videoUrl,addedAt:Date.now()};
+            setDownloads(list=>[item,...list]);recordActivity("queued","Video preview added to download queue",fileName);setSelected(item.id);setSelectedIds([]);setStatusFilter("queued");setSortBy("recent");setPage("downloads");setToast("Added to download queue · preview only");
           }}/>:page==="queues"||page==="scheduler"||page==="torrents"?null:<section className="coming-workspace"><div className="coming-visual"><div className="coming-orbit orbit-one"/><div className="coming-orbit orbit-two"/><div className="coming-core"><img src="/fuze-icon.svg" alt=""/></div><Sparkles size={21} className="spark spark-one"/><Zap size={18} className="spark spark-two"/></div><span className="eyebrow"><i className="eyebrow-pulse"/> FUZE WORKSPACE</span><h2>{current.title}</h2><p>A dedicated workspace for managing peer-to-peer transfers.</p><button className="primary-button" onClick={()=>setModal(true)}><Plus size={16}/>Create new</button></section>}
         <div className="phase5-persistent-workspaces">
           <div className={page==="queues"?"phase5-workspace-visible":"phase5-workspace-hidden"}><QueueManager queues={queues} onChange={setQueues} downloads={downloads}/></div>
