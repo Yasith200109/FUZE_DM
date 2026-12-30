@@ -79,6 +79,12 @@ Phase F5 upgrades Video Grabber into a source → output profile → download qu
 
 **Important:** no source website is contacted, no title or stream metadata is retrieved, and no media is extracted. Profiles and size estimates are illustrative. Queue handoff creates a local Queued preview record only; the permitted extractor and native transfer engine remain separate integrations.
 
+## Preferences & Integration UX
+
+Phase F6 adds Integrations, Permissions and Diagnostics sections to Settings. It separates saved frontend preferences from native OS permissions, engine connectivity and actual services. It includes a native-service readiness map, permission-purpose inventory and a user-triggered safe JSON diagnostic report. See [the Phase F6 guide](docs/PHASE_F6_PREFERENCES_INTEGRATION_UX.md) for the proposed contract and manual verification checklist.
+
+**Important:** this branch is frontend-only and contains no Tauri/Rust command bridge or native providers. Integration cards are not live connection checks; permission states are not OS grants. The diagnostic export is generated locally and excludes download names, source URLs, destination paths, clipboard contents and file bytes. No telemetry is sent.
+
 ## Torrent UX Polish
 
 Phase F4 expands the Torrent inspector with Overview, Files, Peers and Trackers tabs, selective file priorities for bundled preview manifests, per-torrent seeding preferences, separate Queued/Error filters and local preview persistence. See [the Phase F4 guide](docs/PHASE_F4_TORRENT_UX_POLISH.md) for the manual checklist and engine boundary.
