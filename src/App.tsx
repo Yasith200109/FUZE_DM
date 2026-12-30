@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, Bell, CalendarClock,
+  Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, ArrowUpDown, Bell, CalendarClock,
   Check, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, CloudDownload,
   FileArchive, FileAudio, FileImage, FileVideo, FolderOpen, Gauge, Globe2,
   HardDrive, Layers3, LayoutDashboard, ListFilter, Magnet, Moon, MoreHorizontal,
-  Pause, Play, Plus, Search, Settings, ShieldCheck, Sun, Wifi, X, Zap, Sparkles, type LucideIcon
+  Pause, Play, Plus, Search, Settings, ShieldCheck, Sun, Wifi, X, Zap, Sparkles,
+  Trash2, type LucideIcon
 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button, IconButton, SectionHeading, StatusBadge } from "./components/ui";
 
 type PageKey = "overview" | "downloads" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "settings";
 type DownloadStatus = "downloading" | "paused" | "completed";
+type DownloadFilter = "all" | DownloadStatus;
+type DownloadSort = "recent" | "name" | "size" | "progress";
 type FileKind = "video" | "archive" | "image" | "audio" | "file";
 type DownloadItem = { id: string; name: string; kind: FileKind; size: string; downloaded: string; progress: number; status: DownloadStatus; source: string; tint: string };
 type NavLink = { key: PageKey; label: string; icon: LucideIcon; tag?: string; count?: string };
@@ -51,6 +54,15 @@ const groups:{title:string;items:NavLink[]}[] = [
   ]}
 ];
 
+function sizeInBytes(size: string): number {
+  const match = size.trim().match(/^([\d.]+)\s*(B|KB|MB|GB|TB)$/i);
+  if (!match) return -1;
+  const value = Number(match[1]);
+  const unit = match[2].toUpperCase();
+  const power = ["B", "KB", "MB", "GB", "TB"].indexOf(unit);
+  return Number.isFinite(value) && power >= 0 ? value * Math.pow(1024, power) : -1;
+}
+
 function FileGlyph({kind,tint}:{kind:FileKind;tint:string}) {
   const props={size:19,strokeWidth:1.8};
   const glyph=kind==="video"?<FileVideo {...props}/>:kind==="archive"?<FileArchive {...props}/>:kind==="image"?<FileImage {...props}/>:kind==="audio"?<FileAudio {...props}/>:<FolderOpen {...props}/>;
@@ -69,7 +81,7 @@ function SpeedGauge({speed=18.42}:{speed?:number}) {
       <text x="25" y="146" className="gauge-label">0</text><text x="194" y="146" className="gauge-label">60</text>
     </svg>
     <div className="gauge-reading"><strong>{speed.toFixed(2)}</strong><span>MB/s</span></div>
-    <div className="gauge-caption"><i className="live-dot"/> LIVE TRANSFER SPEED</div>
+    <div className="gauge-caption"><i className="live-dot"/> SAMPLE SPEED PREVIEW</div>
   </div>;
 }
 
@@ -83,15 +95,69 @@ export default function App() {
   const [theme,setTheme]=useState<"dark"|"light">("dark");
   const [toast,setToast]=useState("");
   const [expanded,setExpanded]=useState(false);
+  const [statusFilter,setStatusFilter]=useState<DownloadFilter>("all");
+  const [sortBy,setSortBy]=useState<DownloadSort>("recent");
+  const [selectedIds,setSelectedIds]=useState<string[]>([]);
 
   useEffect(()=>{document.documentElement.dataset.theme=theme;},[theme]);
   useEffect(()=>{if(!toast)return;const timer=window.setTimeout(()=>setToast(""),2600);return()=>window.clearTimeout(timer);},[toast]);
   useEffect(()=>{const onKeyDown=(event:KeyboardEvent)=>{const mod=event.metaKey||event.ctrlKey;if(mod&&event.key.toLowerCase()==="n"){event.preventDefault();setModal(true);}if(mod&&event.key.toLowerCase()==="k"){event.preventDefault();document.querySelector<HTMLInputElement>(".search-box input")?.focus();}if(event.key==="Escape")setModal(false);};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);},[]);
 
   const active=downloads.filter(d=>d.status==="downloading").length;
+  const paused=downloads.filter(d=>d.status==="paused").length;
+  const completed=downloads.filter(d=>d.status==="completed").length;
   const average=Math.round(downloads.reduce((sum,d)=>sum+d.progress,0)/Math.max(downloads.length,1));
-  const filtered=useMemo(()=>downloads.filter(d=>d.name.toLowerCase().includes(search.toLowerCase())),[downloads,search]);
-  const toggle=(id:string)=>{setDownloads(list=>list.map(d=>d.id===id?{...d,status:d.status==="downloading"?"paused":"downloading"}:d));setToast("Download status updated");};
+  const filtered=useMemo(()=>{
+    let items=downloads.filter(d=>d.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+    if(page==="completed") items=items.filter(d=>d.status==="completed");
+    else if(page==="overview") items=items.filter(d=>d.status!=="completed");
+    else if(statusFilter!=="all") items=items.filter(d=>d.status===statusFilter);
+    if(sortBy==="name") items=[...items].sort((a,b)=>a.name.localeCompare(b.name));
+    if(sortBy==="size") items=[...items].sort((a,b)=>sizeInBytes(b.size)-sizeInBytes(a.size));
+    if(sortBy==="progress") items=[...items].sort((a,b)=>b.progress-a.progress);
+    return items;
+  },[downloads,search,statusFilter,sortBy,page]);
+  const displayDownloads=page==="overview"?filtered.slice(0,4):filtered;
+  const selectedVisibleCount=displayDownloads.filter(d=>selectedIds.includes(d.id)).length;
+  const allVisibleSelected=displayDownloads.length>0&&selectedVisibleCount===displayDownloads.length;
+  const pausableSelected=downloads.filter(d=>selectedIds.includes(d.id)&&d.status==="downloading").length;
+  const resumableSelected=downloads.filter(d=>selectedIds.includes(d.id)&&d.status==="paused").length;
+  const toggleSelection=(id:string)=>{
+    setSelectedIds(ids=>ids.includes(id)?ids.filter(value=>value!==id):[...ids,id]);
+  };
+  const toggleSelectVisible=()=>{
+    const visibleIds=displayDownloads.map(d=>d.id);
+    setSelectedIds(ids=>allVisibleSelected?ids.filter(id=>!visibleIds.includes(id)):[...new Set([...ids,...visibleIds])]);
+  };
+  const toggle=(id:string)=>{
+    const target=downloads.find(d=>d.id===id);
+    if(!target||target.status==="completed") return;
+    setDownloads(list=>list.map(d=>d.id===id?{...d,status:d.status==="downloading"?"paused":"downloading"}:d));
+    setToast(target.status==="downloading"?"Download paused":"Download resumed");
+  };
+  const pauseSelected=()=>{
+    setDownloads(list=>list.map(d=>selectedIds.includes(d.id)&&d.status==="downloading"?{...d,status:"paused"}:d));
+    setSelectedIds([]);
+    setToast("Selected downloads paused");
+  };
+  const resumeSelected=()=>{
+    setDownloads(list=>list.map(d=>selectedIds.includes(d.id)&&d.status==="paused"?{...d,status:"downloading"}:d));
+    setSelectedIds([]);
+    setToast("Selected downloads resumed");
+  };
+  const removeDownload=(id:string)=>{
+    setDownloads(list=>list.filter(d=>d.id!==id));
+    setSelectedIds(ids=>ids.filter(value=>value!==id));
+    setSelected(current=>current===id?"":current);
+    setToast("Download removed from this list");
+  };
+  const removeSelected=()=>{
+    const count=selectedIds.length;
+    setDownloads(list=>list.filter(d=>!selectedIds.includes(d.id)));
+    setSelectedIds([]);
+    setSelected(current=>selectedIds.includes(current)?"":current);
+    setToast(`${count} downloads removed from this list`);
+  };
 
   const addDownload=(e:FormEvent<HTMLFormElement>)=>{
     e.preventDefault();
@@ -102,7 +168,7 @@ export default function App() {
     const filename=decodeURIComponent(parsed.pathname.split("/").pop()||"New download");
     const kind:FileKind=/\.(zip|rar|7z|tar)$/i.test(filename)?"archive":/\.(mp4|mkv|mov|webm)$/i.test(filename)?"video":"file";
     const item:DownloadItem={id:String(Date.now()),name:filename,kind,size:"Detecting…",downloaded:"0 MB",progress:0,status:"downloading",source:parsed.hostname,tint:"violet"};
-    setDownloads(list=>[item,...list]);setSelected(item.id);setPage("downloads");setModal(false);setUrl("");setToast("Added to your download list");
+    setDownloads(list=>[item,...list]);setSelected(item.id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setModal(false);setUrl("");setToast("Added to your download list");
   };
 
   const current=meta[page];
@@ -110,7 +176,7 @@ export default function App() {
     <aside className="sidebar">
       <div className="brand-row"><img className="brand-logo" src={theme==="dark"?"/fuze-logo-light-text.svg":"/fuze-logo-dark-text.svg"} alt="FUZE"/></div>
       <button className="new-download-button" onClick={()=>setModal(true)}><Plus size={17} strokeWidth={2.5}/><span>New download</span><kbd>⌘ N</kbd></button>
-      <nav className="side-nav">{groups.map(group=><div className="nav-group" key={group.title}><div className="nav-group-label">{group.title}</div>{group.items.map(item=>{const Icon=item.icon;return <button key={item.key} className={"nav-item "+(page===item.key?"active":"")} onClick={()=>setPage(item.key)}><Icon size={17} strokeWidth={1.8}/><span>{item.label}</span>{item.key==="downloads"&&<small className="nav-count">{downloads.length}</small>}{item.tag&&<small className="nav-tag">{item.tag}</small>}</button>;})}</div>)}</nav>
+      <nav className="side-nav">{groups.map(group=><div className="nav-group" key={group.title}><div className="nav-group-label">{group.title}</div>{group.items.map(item=>{const Icon=item.icon;return <button key={item.key} className={"nav-item "+(page===item.key?"active":"")} onClick={()=>{setPage(item.key);setSelectedIds([]);setStatusFilter("all");}}><Icon size={17} strokeWidth={1.8}/><span>{item.label}</span>{item.key==="downloads"&&<small className="nav-count">{downloads.length}</small>}{item.tag&&<small className="nav-tag">{item.tag}</small>}</button>;})}</div>)}</nav>
       <div className="sidebar-spacer"/>
       <div className="sidebar-storage"><div className="storage-top"><span>Storage used</span><b>68%</b></div><div className="storage-track"><span/></div><div className="storage-bottom"><span>421 GB used</span><span>1 TB</span></div></div>
       <button className={"nav-item settings-link "+(page==="settings"?"active":"")} onClick={()=>setPage("settings")}><Settings size={17}/><span>Settings</span></button>
@@ -129,7 +195,7 @@ export default function App() {
       </header>
 
       <div className="content-scroll">
-        <div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions"><Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button><Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button></div></div>
+        <div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions">{page==="overview"&&<Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button>}<Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button></div></div>
 
         {page==="settings"?<section className="settings-panel">
           <SectionHeading className="section-heading" title="Appearance" description="Make FUZE feel right at home." />
@@ -138,32 +204,48 @@ export default function App() {
           <div className="settings-row"><div className="setting-icon purple"><ShieldCheck size={18}/></div><div className="setting-copy"><b>Security scanning</b><span>Scan completed files before opening.</span></div><span className="settings-status">Enabled</span></div>
           <div className="settings-row"><div className="setting-icon orange"><HardDrive size={18}/></div><div className="setting-copy"><b>Default download location</b><span>~/Downloads</span></div><Button variant="secondary" size="sm" onClick={()=>setToast("Folder picker will be connected to Tauri")}>Change folder</Button></div>
         </section>:page==="overview"||page==="downloads"||page==="completed"?<>
-          <section className="metrics-grid">
-            <div className="metric-card"><div className="metric-top"><span>Active downloads</span><span className="metric-icon purple"><CloudDownload size={17}/></span></div><div className="metric-value">{String(active).padStart(2,"0")}<small> / {String(downloads.length).padStart(2,"0")}</small></div><div className="metric-foot"><b className="metric-positive">↗ {active} running now</b><span>Across all sources</span></div></div>
-            <div className="metric-card"><div className="metric-top"><span>Current speed</span><span className="metric-icon cyan"><Activity size={17}/></span></div><div className="metric-value">26.58<small> MB/s</small></div><div className="metric-foot"><b className="metric-positive">↗ 12.4%</b><span>vs. last session</span></div></div>
-            <div className="metric-card"><div className="metric-top"><span>Downloaded today</span><span className="metric-icon blue"><ArrowDownToLine size={17}/></span></div><div className="metric-value">8.42<small> GB</small></div><div className="metric-foot"><span>Across {downloads.length} files</span><span>Resets at midnight</span></div></div>
-            <div className="metric-card"><div className="metric-top"><span>Average efficiency</span><span className="metric-icon green"><Gauge size={17}/></span></div><div className="metric-value">{average}<small>%</small></div><div className="metric-foot"><b className="metric-positive"><Check size={13}/> Optimized</b><span>Smart acceleration</span></div></div>
+          <section className="metrics-grid" aria-label="Download library summary">
+            <div className="metric-card"><div className="metric-top"><span>Active downloads</span><span className="metric-icon purple"><CloudDownload size={17}/></span></div><div className="metric-value">{String(active).padStart(2,"0")}<small> / {String(downloads.length).padStart(2,"0")}</small></div><div className="metric-foot"><b className="metric-positive">{active} running</b><span>Current library</span></div></div>
+            <div className="metric-card"><div className="metric-top"><span>Paused</span><span className="metric-icon cyan"><Pause size={17}/></span></div><div className="metric-value">{String(paused).padStart(2,"0")}</div><div className="metric-foot"><span>Waiting to resume</span><span>Manual control</span></div></div>
+            <div className="metric-card"><div className="metric-top"><span>Completed</span><span className="metric-icon blue"><CheckCircle2 size={17}/></span></div><div className="metric-value">{String(completed).padStart(2,"0")}</div><div className="metric-foot"><span>Finished items</span><span>In this library</span></div></div>
+            <div className="metric-card"><div className="metric-top"><span>Average progress</span><span className="metric-icon green"><Gauge size={17}/></span></div><div className="metric-value">{average}<small>%</small></div><div className="metric-foot"><span>Across all downloads</span><span>Demo library</span></div></div>
           </section>
           <section className="dashboard-grid">
             <div className="panel downloads-panel">
-              <div className="panel-heading"><div><div className="panel-title-row"><h2>{page==="completed"?"Finished downloads":"Active downloads"}</h2><span className="count-pill">{filtered.length}</span></div><p>Live progress from your current transfers</p></div><button className="text-button" onClick={()=>setPage("downloads")}>View all <ArrowUpRight size={14}/></button></div>
-              <div className="download-table"><div className="table-head"><span>FILE NAME</span><span>PROGRESS</span><span>STATUS</span><span/></div>
-                {filtered.filter(d=>page!=="completed"||d.status==="completed").slice(0,expanded?10:4).map(d=><motion.div layout key={d.id} className={"download-row "+(selected===d.id?"selected":"")} onClick={()=>setSelected(d.id)}>
+              <div className="panel-heading"><div><div className="panel-title-row"><h2>{page==="completed"?"Finished downloads":page==="overview"?"Active downloads":"Your download library"}</h2><span className="count-pill">{displayDownloads.length}</span></div><p>{page==="overview"?"A quick view of transfers in progress.":"Search, organize and manage your downloads."}</p></div>{page==="overview"&&<button className="text-button" onClick={()=>setPage("downloads")}>View all <ArrowUpRight size={14}/></button>}</div>
+              {page==="downloads"&&<div className="downloads-toolbar">
+                <div className="filter-tabs" role="group" aria-label="Filter downloads by status">
+                  {([{value:"all",label:"All",count:downloads.length},{value:"downloading",label:"Active",count:active},{value:"paused",label:"Paused",count:paused},{value:"completed",label:"Completed",count:completed}] as const).map(tab=><button type="button" key={tab.value} className={"filter-tab "+(statusFilter===tab.value?"active":"")} aria-pressed={statusFilter===tab.value} onClick={()=>{setStatusFilter(tab.value);setSelectedIds([]);}}>{tab.label}<span>{tab.count}</span></button>)}
+                </div>
+                <label className="sort-control"><span>Sort by</span><span className="sort-select-wrap"><ArrowUpDown size={14}/><select aria-label="Sort downloads" value={sortBy} onChange={e=>{setSortBy(e.target.value as DownloadSort);setSelectedIds([]);}}><option value="recent">Recently added</option><option value="name">Name A–Z</option><option value="size">Largest first</option><option value="progress">Progress</option></select><ChevronDown size={13}/></span></label>
+              </div>}
+              {page==="downloads"&&selectedIds.length>0&&<div className="bulk-toolbar" role="toolbar" aria-label="Bulk download actions">
+                <span className="bulk-selection"><b>{selectedIds.length}</b> selected</span>
+                <div className="bulk-actions">
+                  {pausableSelected>0&&<Button variant="secondary" size="sm" leadingIcon={<Pause size={14}/>} onClick={pauseSelected}>Pause</Button>}
+                  {resumableSelected>0&&<Button variant="secondary" size="sm" leadingIcon={<Play size={14}/>} onClick={resumeSelected}>Resume</Button>}
+                  <Button variant="secondary" size="sm" leadingIcon={<Trash2 size={14}/>} onClick={removeSelected}>Remove</Button>
+                  <button type="button" className="clear-selection" onClick={()=>setSelectedIds([])} aria-label="Clear selection"><X size={15}/></button>
+                </div>
+              </div>}
+              <div className="download-table"><div className="table-head"><span className="table-select"><input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectVisible} aria-label="Select all visible downloads" /></span><span>FILE NAME</span><span>PROGRESS</span><span>STATUS</span><span/></div>
+                {displayDownloads.map(d=><motion.div layout key={d.id} tabIndex={0} aria-label={"Download item: "+d.name} className={"download-row "+(selected===d.id?"selected":"")} onClick={()=>setSelected(d.id)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelected(d.id);}}}>
+                  <div className="table-select" onClick={e=>e.stopPropagation()}><input type="checkbox" checked={selectedIds.includes(d.id)} onChange={()=>toggleSelection(d.id)} aria-label={"Select "+d.name}/></div>
                   <div className="file-cell"><FileGlyph kind={d.kind} tint={d.tint}/><div className="file-name-wrap"><b title={d.name}>{d.name}</b><span>{d.size}<i/> {d.source}</span></div></div>
                   <div className="progress-cell"><div className="progress-meta"><b>{d.progress}%</b><span>{d.downloaded}</span></div><div className="progress-track"><span className={d.status==="completed"?"complete":""} style={{width:d.progress+"%"}}/></div></div>
                   <div className="status-cell"><StatusBadge status={d.status} /></div>
-                  <div className="row-action" onClick={e=>e.stopPropagation()}><IconButton size="sm" title={d.status==="downloading"?"Pause":"Resume"} aria-label={d.status==="downloading"?"Pause download":"Resume download"} onClick={()=>toggle(d.id)}>{d.status==="downloading"?<Pause size={14}/>:<Play size={14}/>}</IconButton><IconButton size="sm" title="More actions" aria-label="More download actions" onClick={()=>setToast("More download actions coming soon")}><MoreHorizontal size={16}/></IconButton></div>
+                  <div className="row-action" onClick={e=>e.stopPropagation()}><IconButton size="sm" title={d.status==="downloading"?"Pause":d.status==="paused"?"Resume":"Completed"} aria-label={d.status==="downloading"?"Pause download":d.status==="paused"?"Resume download":"Download completed"} disabled={d.status==="completed"} onClick={()=>toggle(d.id)}>{d.status==="downloading"?<Pause size={14}/>:<Play size={14}/>}</IconButton><IconButton size="sm" title="Remove from list" aria-label={"Remove "+d.name} onClick={()=>removeDownload(d.id)}><Trash2 size={15}/></IconButton></div>
                 </motion.div>)}
-                {filtered.length===0&&<div className="empty-state"><Search size={22}/><b>No matching downloads</b><span>Try another file name or clear your search.</span></div>}
+                {displayDownloads.length===0&&<div className="empty-state"><Search size={22}/><b>{search||statusFilter!=="all"?"No matching downloads":"Your download list is empty"}</b><span>{search||statusFilter!=="all"?"Try another search or reset the filters.":"Add a file URL to start building your library."}</span>{(search||statusFilter!=="all")&&<Button variant="secondary" size="sm" onClick={()=>{setSearch("");setStatusFilter("all");}}>Clear filters</Button>}</div>}
               </div>
-              <div className="panel-footer"><span><i className="live-dot"/>UPDATING IN REAL TIME</span><button onClick={()=>setPage("downloads")}>Open download manager <ArrowRight size={14}/></button></div>
+              <div className="panel-footer"><span><i className="live-dot"/>DEMO DATA · LOCAL PREVIEW</span><button onClick={()=>{setPage("downloads");setStatusFilter("all");}}>Open download manager <ArrowRight size={14}/></button></div>
             </div>
-            <div className="panel speed-panel"><div className="panel-heading"><div><div className="panel-title-row"><h2>Transfer speed</h2><span className="live-badge">LIVE</span></div><p>Your network, at a glance</p></div><IconButton size="sm" aria-label="More transfer speed actions" onClick={()=>setToast("Speed chart refreshed")}><MoreHorizontal size={17}/></IconButton></div>
+            <div className="panel speed-panel"><div className="panel-heading"><div><div className="panel-title-row"><h2>Transfer speed</h2><span className="live-badge">PREVIEW</span></div><p>Sample throughput for the UI preview</p></div><IconButton size="sm" aria-label="More transfer speed actions" onClick={()=>setToast("Speed chart refreshed")}><MoreHorizontal size={17}/></IconButton></div>
               <SpeedGauge/><div className="speed-stats"><div><span>Peak speed</span><b>42.86 <small>MB/s</small></b></div><div><span>Average</span><b>24.12 <small>MB/s</small></b></div></div><div className="network-line"><span><Wifi size={14}/>Network stable</span><span>Latency <b>24 ms</b></span></div>
             </div>
           </section>
           <section className="bottom-grid">
-            <div className="panel chart-panel"><div className="panel-heading"><div><h2>Speed history</h2><p>Network throughput over the last 30 minutes</p></div><span className="range-label">LAST 30 MINUTES</span></div><div className="chart-legend"><span><i/>Download speed <b>26.58 MB/s</b></span><span>Peak <b>54.2 MB/s</b></span></div><div className="speed-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:8,right:4,left:-22,bottom:0}}><defs><linearGradient id="speedFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8B5CF6" stopOpacity={.28}/><stop offset="100%" stopColor="#8B5CF6" stopOpacity={.01}/></linearGradient></defs><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="time" axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}} interval={2} dy={9}/><YAxis axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}}/><Tooltip contentStyle={{background:"var(--tooltip)",border:"1px solid var(--line)",borderRadius:10,color:"var(--text)",fontSize:12}} formatter={(value)=>[String(value)+" MB/s","Speed"]}/><Area type="monotone" dataKey="speed" stroke="#9B7BFF" strokeWidth={2.2} fill="url(#speedFill)" activeDot={{r:4,fill:"#22D3EE",stroke:"var(--panel)"}}/></AreaChart></ResponsiveContainer></div></div>
+            <div className="panel chart-panel"><div className="panel-heading"><div><h2>Speed history</h2><p>Sample network throughput · last 30 minutes</p></div><span className="range-label">LAST 30 MINUTES</span></div><div className="chart-legend"><span><i/>Download speed <b>26.58 MB/s</b></span><span>Peak <b>54.2 MB/s</b></span></div><div className="speed-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:8,right:4,left:-22,bottom:0}}><defs><linearGradient id="speedFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8B5CF6" stopOpacity={.28}/><stop offset="100%" stopColor="#8B5CF6" stopOpacity={.01}/></linearGradient></defs><CartesianGrid stroke="var(--grid)" vertical={false}/><XAxis dataKey="time" axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}} interval={2} dy={9}/><YAxis axisLine={false} tickLine={false} tick={{fill:"var(--muted)",fontSize:10}}/><Tooltip contentStyle={{background:"var(--tooltip)",border:"1px solid var(--line)",borderRadius:10,color:"var(--text)",fontSize:12}} formatter={(value)=>[String(value)+" MB/s","Speed"]}/><Area type="monotone" dataKey="speed" stroke="#9B7BFF" strokeWidth={2.2} fill="url(#speedFill)" activeDot={{r:4,fill:"#22D3EE",stroke:"var(--panel)"}}/></AreaChart></ResponsiveContainer></div></div>
             <div className="panel activity-panel"><div className="panel-heading"><div><h2>Recent activity</h2><p>Latest events in your workspace</p></div><button className="text-button" onClick={()=>setToast("Activity history is up to date")}>See all <ArrowUpRight size={14}/></button></div><div className="activity-list"><div className="activity-item"><span className="activity-icon success"><CheckCircle2 size={15}/></span><div><b>Download completed</b><span>Lightroom Presets Collection · 2 min ago</span></div><i/></div><div className="activity-item"><span className="activity-icon violet"><Zap size={15}/></span><div><b>Acceleration optimized</b><span>New connection route selected · 8 min ago</span></div><i/></div><div className="activity-item"><span className="activity-icon blue"><Pause size={15}/></span><div><b>Download paused</b><span>Product Launch Final · 14 min ago</span></div><i/></div></div></div>
           </section>
         </>:<section className="coming-workspace"><div className="coming-visual"><div className="coming-orbit orbit-one"/><div className="coming-orbit orbit-two"/><div className="coming-core"><img src="/fuze-icon.svg" alt=""/></div><Sparkles size={21} className="spark spark-one"/><Zap size={18} className="spark spark-two"/></div><span className="eyebrow"><i className="eyebrow-pulse"/> FUZE WORKSPACE</span><h2>{current.title}</h2><p>{page==="video"?"Paste a media page URL to discover available formats and quality options.":page==="queues"?"Build smart download groups and control how transfers run together.":page==="scheduler"?"Set download windows, bandwidth rules and automatic actions.":"A dedicated workspace for managing peer-to-peer transfers."}</p><button className="primary-button" onClick={()=>page==="video"?setToast("Paste a supported video page URL to begin"):setModal(true)}>{page==="video"?<Magnet size={16}/>:<Plus size={16}/>}{page==="video"?"Add media URL":"Create new"}</button></section>}
