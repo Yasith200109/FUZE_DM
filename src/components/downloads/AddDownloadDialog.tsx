@@ -46,6 +46,7 @@ export function AddDownloadDialog({ onClose, existingDownloads, onAddMany }: Add
   const [url, setUrl] = useState("");
   const [batchText, setBatchText] = useState("");
   const [fileName, setFileName] = useState("");
+  const [nameEdited, setNameEdited] = useState(false);
   const [strategy, setStrategy] = useState<ConflictStrategy>("skip");
   const [error, setError] = useState("");
 
@@ -82,7 +83,7 @@ export function AddDownloadDialog({ onClose, existingDownloads, onAddMany }: Add
   const blockedCount = duplicateCount + conflictCount;
   const addCount = strategy === "skip" ? readyCount : validCount;
 
-  const updateUrl = (value: string) => { setUrl(value); setFileName(current => current ? current : getSuggestedName(value)); setError(""); };
+  const updateUrl = (value: string) => { setUrl(value); if (!nameEdited) setFileName(getSuggestedName(value)); setError(""); };
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (candidates.length === 0) { setError(mode === "single" ? "Enter a download URL to continue." : "Paste one or more URLs, one per line."); return; }
@@ -104,7 +105,7 @@ export function AddDownloadDialog({ onClose, existingDownloads, onAddMany }: Add
           {mode === "single" ? <>
             <label className="field-label" htmlFor="download-url">DOWNLOAD URL</label>
             <div className={"phase4-url-field" + (error ? " has-error" : "")}><Globe2 size={17} aria-hidden="true"/><input id="download-url" autoFocus value={url} onChange={event => updateUrl(event.target.value)} placeholder="https://example.com/your-file.zip" spellCheck={false} aria-invalid={Boolean(error)} aria-describedby={error ? "download-url-error" : "download-url-hint"}/><span className="phase4-url-protocol">HTTP / HTTPS</span></div>
-            <div className="phase4-field-row"><label className="field-label" htmlFor="download-filename">FILE NAME</label><input id="download-filename" className="phase4-filename-input" value={fileName} onChange={event => { setFileName(event.target.value); setError(""); }} placeholder="Your file name" maxLength={180}/></div>
+            <div className="phase4-field-row"><label className="field-label" htmlFor="download-filename">FILE NAME</label><input id="download-filename" className="phase4-filename-input" value={fileName} onChange={event => { setFileName(event.target.value); setNameEdited(true); setError(""); }} placeholder="Your file name" maxLength={180}/></div>
             {parseUrl(url) ? <div className="phase4-source-preview" id="download-url-hint"><span className="phase4-preview-icon"><CheckCircle2 size={15}/></span><span><b>{parseUrl(url)?.hostname}</b><small>URL syntax validated locally · no remote request is made</small></span></div> : <p className="phase4-input-hint" id="download-url-hint">Use a direct file URL beginning with http:// or https://.</p>}
           </> : <>
             <label className="field-label" htmlFor="download-batch-urls">DOWNLOAD URLS <span className="f2-label-hint">ONE URL PER LINE</span></label>
