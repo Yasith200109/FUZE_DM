@@ -8,7 +8,7 @@ import { Button, IconButton } from "../ui";
 import "./torrent-f4.css";
 
 export type TorrentStatus = "downloading" | "seeding" | "paused" | "completed" | "queued" | "error";
-type TorrentFilter = "all" | "downloading" | "seeding" | "paused" | "completed";
+type TorrentFilter = "all" | "downloading" | "queued" | "seeding" | "paused" | "completed" | "error";
 type TorrentCategory = "Linux" | "Open source" | "Media" | "Other";
 type InspectorTab = "overview" | "files" | "peers" | "trackers";
 type TorrentFilePriority = "high" | "normal" | "skip";
