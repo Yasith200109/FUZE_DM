@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import "./history.css";
 
-export type HistoryDownloadStatus = "downloading" | "paused" | "completed";
+export type HistoryDownloadStatus = "downloading" | "paused" | "completed" | "failed";
 export type HistoryFileKind = "video" | "archive" | "image" | "audio" | "file";
 export type ActivityKind = "added" | "queued" | "paused" | "resumed" | "removed" | "restored";
 
@@ -178,7 +178,8 @@ export function HistoryWorkspace({
               { value: "all", label: "All", count: downloads.length },
               { value: "downloading", label: "Active", count: activeCount },
               { value: "paused", label: "Paused", count: pausedCount },
-              { value: "completed", label: "Completed", count: completedCount }
+              { value: "completed", label: "Completed", count: completedCount },
+              { value: "failed", label: "Failed", count: downloads.filter(item => item.status === "failed").length }
             ] as const).map(filter => <button type="button" key={filter.value} className={libraryFilter === filter.value ? "active" : ""} onClick={() => { setLibraryFilter(filter.value); setSelectedIds([]); }}>{filter.label}<span>{filter.count}</span></button>)}
           </div>
           {selectedVisible.length > 0 && <div className="history-bulk-actions"><b>{selectedVisible.length} selected</b><button type="button" onClick={removeSelected}><Trash2 size={13}/>Move to removed</button><button type="button" className="history-icon-button" aria-label="Clear selection" onClick={() => setSelectedIds([])}><X size={14}/></button></div>}
