@@ -1,10 +1,10 @@
 import { useState } from "react";
 import {
-  Activity, Bell, Cable, Check, CheckCircle2, ChevronRight, CircleAlert,
-  CircleHelp, ClipboardList, CloudDownload, Database, Download, FileCheck,
-  Film, Folder, Gauge, HardDrive, Laptop, LockKeyhole, Magnet, Monitor,
-  Moon, Palette, RotateCcw, Server, ShieldCheck, SlidersHorizontal,
-  Smartphone, Sun, Upload, Wifi, Zap, type LucideIcon
+  Activity, Bell, Cable, Check, ChevronRight, CircleHelp, ClipboardList,
+  CloudDownload, Code2, Download, FileCheck, Film, Folder, Gauge, Info,
+  Laptop, LockKeyhole, Magnet, Monitor, Moon, Palette, RotateCcw, Server,
+  ShieldCheck, SlidersHorizontal, Smartphone, Sun, Upload, Wifi, Zap,
+  type LucideIcon
 } from "lucide-react";
 import { Button } from "../ui";
 import "./settings-f6.css";
