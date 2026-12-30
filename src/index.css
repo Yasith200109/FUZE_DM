@@ -186,3 +186,8 @@
 @media(prefers-reduced-motion:reduce){
   .adaptive-gauge-readout strong,.connection-track span,.detail-overall-track span{transition:none!important}
 }
+
+.download-name-button{display:block;max-width:100%;overflow:hidden;padding:0;color:var(--text);border:0;background:transparent;font-size:10px;font-weight:600;text-align:left;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.download-name-button:hover{color:#BDA8FF}
+:root[data-theme="light"] .download-name-button:hover{color:#7044D8}
+.download-name-button:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:2px}
