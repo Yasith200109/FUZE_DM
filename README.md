@@ -57,3 +57,10 @@ Phase 6 adds a dedicated peer-to-peer workspace with local magnet URI / direct .
 Phase 7 introduces a categorized Preferences workspace for General, Appearance, Downloads, Network, Notifications, Privacy & Safety and Updates. Theme/accent color, compact layout, destination path, transfer limits, notification choices and other preferences are stored locally in the browser preview. See [the Phase 7 guide](docs/PHASE_7_ADVANCED_SETTINGS.md) for saved settings and native-integration boundaries.
 
 **Important:** local preference storage does not apply operating-system startup/tray behavior, open a native folder picker, deliver system notifications, scan files, monitor the clipboard, check for updates or enforce network/connection limits. Those actions require native desktop services.
+
+
+## History, Activity Log and Download Library
+
+Phase 8 adds a History workspace with Library, Activity and Recently removed views. It includes library search and status filters, multi-select removal, restore actions, activity type/date filters, and a live Recent activity overview panel. Activity records and the recently removed preview list are saved in browser local storage. See the [Phase 8 guide](docs/PHASE_8_HISTORY_ACTIVITY_LIBRARY.md) for the manual verification checklist and data boundaries.
+
+**Important:** this is a local frontend preview history. It does not index the filesystem, move or delete actual files, reveal files in the OS file manager, or receive confirmed native transfer events. The current downloads list remains in-memory preview state; only activity and recently removed entries are locally persisted.
