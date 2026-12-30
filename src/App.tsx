@@ -10,8 +10,9 @@ import {
 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button, IconButton, SectionHeading, StatusBadge } from "./components/ui";
+import { DownloadDetails } from "./components/downloads/DownloadDetails";
 
-type PageKey = "overview" | "downloads" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "settings";
+type PageKey = "overview" | "downloads" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "settings";
 type DownloadStatus = "downloading" | "paused" | "completed";
 type DownloadFilter = "all" | DownloadStatus;
 type DownloadSort = "recent" | "name" | "size" | "progress";
@@ -33,6 +34,7 @@ const chartData = [
 const meta: Record<PageKey,{title:string;subtitle:string}> = {
   overview:{title:"Your downloads",subtitle:"Everything moving, in one place."},
   downloads:{title:"All downloads",subtitle:"Manage every file in your download library."},
+  details:{title:"Download details",subtitle:"Inspect transfer health, connections and progress."},
   video:{title:"Video grabber",subtitle:"Find and capture media from the web."},
   queues:{title:"Queues",subtitle:"Organize downloads into focused batches."},
   scheduler:{title:"Scheduler",subtitle:"Let FUZE work around your schedule."},
@@ -173,11 +175,12 @@ export default function App() {
   };
 
   const current=meta[page];
+  const selectedDownload=downloads.find(d=>d.id===selected)??null;
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="brand-row"><img className="brand-logo" src={theme==="dark"?"/fuze-logo-light-text.svg":"/fuze-logo-dark-text.svg"} alt="FUZE"/></div>
       <button className="new-download-button" onClick={()=>setModal(true)}><Plus size={17} strokeWidth={2.5}/><span>New download</span><kbd>⌘ N</kbd></button>
-      <nav className="side-nav">{groups.map(group=><div className="nav-group" key={group.title}><div className="nav-group-label">{group.title}</div>{group.items.map(item=>{const Icon=item.icon;return <button key={item.key} className={"nav-item "+(page===item.key?"active":"")} onClick={()=>{setPage(item.key);setSelectedIds([]);setStatusFilter("all");}}><Icon size={17} strokeWidth={1.8}/><span>{item.label}</span>{item.key==="downloads"&&<small className="nav-count">{downloads.length}</small>}{item.tag&&<small className="nav-tag">{item.tag}</small>}</button>;})}</div>)}</nav>
+      <nav className="side-nav">{groups.map(group=><div className="nav-group" key={group.title}><div className="nav-group-label">{group.title}</div>{group.items.map(item=>{const Icon=item.icon;return <button key={item.key} className={"nav-item "+((page===item.key||(page==="details"&&item.key==="downloads"))?"active":"")} onClick={()=>{setPage(item.key);setSelectedIds([]);setStatusFilter("all");}}><Icon size={17} strokeWidth={1.8}/><span>{item.label}</span>{item.key==="downloads"&&<small className="nav-count">{downloads.length}</small>}{item.tag&&<small className="nav-tag">{item.tag}</small>}</button>;})}</div>)}</nav>
       <div className="sidebar-spacer"/>
       <div className="sidebar-storage"><div className="storage-top"><span>Storage used</span><b>68%</b></div><div className="storage-track"><span/></div><div className="storage-bottom"><span>421 GB used</span><span>1 TB</span></div></div>
       <button className={"nav-item settings-link "+(page==="settings"?"active":"")} onClick={()=>setPage("settings")}><Settings size={17}/><span>Settings</span></button>
@@ -196,9 +199,9 @@ export default function App() {
       </header>
 
       <div className="content-scroll">
-        <div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions">{page==="overview"&&<Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button>}<Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button></div></div>
+        {page!=="details"&&<div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions">{page==="overview"&&<Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button>}<Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button></div></div>}
 
-        {page==="settings"?<section className="settings-panel">
+        {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage("downloads")} onToggle={()=>toggle(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage("downloads");}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="settings"?<section className="settings-panel">
           <SectionHeading className="section-heading" title="Appearance" description="Make FUZE feel right at home." />
           <div className="settings-row"><div className="setting-icon"><Sun size={18}/></div><div className="setting-copy"><b>Color theme</b><span>Choose how FUZE looks on this device.</span></div><div className="theme-select"><button className={theme==="dark"?"selected":""} onClick={()=>setTheme("dark")}><Moon size={15}/>Dark</button><button className={theme==="light"?"selected":""} onClick={()=>setTheme("light")}><Sun size={15}/>Light</button></div></div>
           <div className="settings-row"><div className="setting-icon cyan"><Zap size={18}/></div><div className="setting-copy"><b>Smart acceleration</b><span>Automatically optimize connections for each server.</span></div><span className="settings-status"><i className="live-dot"/>Enabled</span></div>
@@ -230,7 +233,7 @@ export default function App() {
                 </div>
               </div>}
               <div className="download-table"><div className="table-head"><span className="table-select"><input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectVisible} aria-label="Select all visible downloads" /></span><span>FILE NAME</span><span>PROGRESS</span><span>STATUS</span><span/></div>
-                {displayDownloads.map(d=><motion.div layout key={d.id} tabIndex={0} aria-label={"Download item: "+d.name} className={"download-row "+(selected===d.id?"selected":"")} onClick={()=>setSelected(d.id)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelected(d.id);}}}>
+                {displayDownloads.map(d=><motion.div layout key={d.id} tabIndex={0} aria-label={"Download item: "+d.name} className={"download-row "+(selected===d.id?"selected":"")} onClick={()=>{setSelected(d.id);setPage("details");}} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelected(d.id);setPage("details");}}}>
                   <div className="table-select" onClick={e=>e.stopPropagation()}><input type="checkbox" checked={selectedIds.includes(d.id)} onChange={()=>toggleSelection(d.id)} aria-label={"Select "+d.name}/></div>
                   <div className="file-cell"><FileGlyph kind={d.kind} tint={d.tint}/><div className="file-name-wrap"><b title={d.name}>{d.name}</b><span>{d.size}<i/> {d.source}</span></div></div>
                   <div className="progress-cell"><div className="progress-meta"><b>{d.progress}%</b><span>{d.downloaded}</span></div><div className="progress-track"><span className={d.status==="completed"?"complete":""} style={{width:d.progress+"%"}}/></div></div>
