@@ -7,6 +7,7 @@ import {
   type LucideIcon
 } from "lucide-react";
 import { Button } from "../ui";
+import { downloadJsonFile } from "../../lib/browser-download";
 import "./settings-f6.css";
 
 export type AppPreferences = {
@@ -501,16 +502,8 @@ export function SettingsWorkspace({ preferences, onChange, onReset, onToast }: S
                       },
                       privacy: { includesDownloadNames: false, includesSourceUrls: false, includesDestinationPaths: false, includesClipboardContent: false, includesFileBytes: false, uploaded: false }
                     };
-                    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
-                    const objectUrl = URL.createObjectURL(blob);
-                    const link = document.createElement("a");
-                    link.href = objectUrl;
-                    link.download = "fuze-diagnostics-" + new Date().toISOString().slice(0, 10) + ".json";
-                    document.body.appendChild(link);
-                    link.click();
-                    link.remove();
-                    URL.revokeObjectURL(objectUrl);
-                    onToast("Safe diagnostic report exported locally");
+                    const exported = downloadJsonFile("fuze-diagnostics-" + new Date().toISOString().slice(0, 10) + ".json", report);
+                    onToast(exported ? "Safe diagnostic report exported locally" : "Diagnostic export could not start");
                   }}
                 >Export report</Button>
               </div>
