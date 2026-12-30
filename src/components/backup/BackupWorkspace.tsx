@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { validateBackup } from "../../lib/backup-validation";
+import { downloadJsonFile } from "../../lib/browser-download";
 import { Archive, CheckCircle2, Download, FileJson, HardDrive, ShieldCheck, Upload } from "lucide-react";
 
 export interface BackupPayload {
@@ -37,11 +38,12 @@ export function BackupWorkspace({preferences,downloads,activities,removedDownloa
       preferences:(isObject(preferences)?preferences:{}) as Record<string,unknown>,
       downloads,activities,removedDownloads,queues
     }};
-    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
-    const url=URL.createObjectURL(blob);
-    const anchor=document.createElement("a");
-    anchor.href=url; anchor.download="fuze-backup-"+new Date().toISOString().slice(0,10)+".json";
-    document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+    const exported=downloadJsonFile("fuze-backup-"+new Date().toISOString().slice(0,10)+".json",payload);
+    if (!exported) {
+      setSummary("Your browser could not start the backup download. Check download permissions and try again.");
+      onToast("Backup export could not start");
+      return;
+    }
     setSummary("Backup exported successfully.");
     onToast("FUZE backup exported");
   };
