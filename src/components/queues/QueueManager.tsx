@@ -18,7 +18,7 @@ export type QueueDownload = {
   name: string;
   size: string;
   progress: number;
-  status: "downloading" | "paused" | "completed" | "failed";
+  status: "downloading" | "queued" | "paused" | "completed" | "failed";
   source: string;
 };
 
@@ -233,7 +233,7 @@ export function QueueManager({ queues, onChange, downloads }: QueueManagerProps)
                   </div>
                   <span className="queue-file-mark"><Zap size={15} /></span>
                   <span className="queue-download-copy"><b title={item.name}>{item.name}</b><small>Priority #{index + 1} · {item.size} · {item.source}</small></span>
-                  <span className={"queue-item-status " + item.status}>{item.status === "downloading" ? "Active" : item.status === "paused" ? "Paused" : item.status === "failed" ? "Failed" : "Completed"}</span>
+                  <span className={"queue-item-status " + item.status}>{item.status === "downloading" ? "Active" : item.status === "queued" ? "Queued" : item.status === "paused" ? "Paused" : item.status === "failed" ? "Failed" : "Completed"}</span>
                   <select aria-label={"Move " + item.name + " to queue"} value={activeQueue.id} onChange={event => changeAssignment(item.id, event.target.value)}>
                     {queues.map(queue => <option key={queue.id} value={queue.id}>{queue.name}</option>)}
                   </select>
