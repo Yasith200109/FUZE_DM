@@ -54,7 +54,7 @@ export function VideoGrabber({ onQueue }: VideoGrabberProps) {
 
   const activePreset = presets.find(preset => preset.id === selectedPreset) ?? presets[1];
   const displayExtension = activePreset.icon === "audio" ? "m4a" : container;
-  const queueSelected = () => onQueue(url.trim(), { ...activePreset, extension: displayExtension });
+  const queueSelected = () => onQueue(url.trim(), { ...activePreset, extension: displayExtension, codec: activePreset.icon === "audio" ? activePreset.codec : container === "webm" ? "VP9 / Opus" : activePreset.codec });
 
   return (
     <section className="video-grabber-workspace" aria-label="Video grabber">
@@ -129,10 +129,10 @@ export function VideoGrabber({ onQueue }: VideoGrabberProps) {
             <p>{activePreset.detail}</p>
             <div className="video-output-stats">
               <div><span>Estimated size</span><b>{activePreset.size}</b></div>
-              <div><span>Video / audio codec</span><b>{activePreset.codec}</b></div>
+              <div><span>Video / audio codec</span><b>{activePreset.icon === "audio" ? activePreset.codec : container === "webm" ? "VP9 / Opus" : activePreset.codec}</b></div>
               <div><span>Container</span><b>{displayExtension.toUpperCase()}</b></div>
             </div>
-            <Button block variant="primary" leadingIcon={<ArrowDownToLine size={16} />} onClick={queueSelected}>Queue preview</Button>
+            <Button variant="primary" leadingIcon={<ArrowDownToLine size={16} />} onClick={queueSelected}>Queue preview</Button>
             <p className="video-output-note"><Info size={13} />Sample profile only. No media is extracted or downloaded until the engine is connected.</p>
           </aside>
         </div>
