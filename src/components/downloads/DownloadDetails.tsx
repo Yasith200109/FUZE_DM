@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
-  Activity, ArrowDownToLine, ArrowLeft, CheckCircle2, Clock3,
+  Activity, AlertCircle, ArrowDownToLine, ArrowLeft, CheckCircle2, Clock3, RotateCcw,
   FolderOpen, Gauge, HardDrive, Network, Pause, Play,
   ShieldCheck, Trash2, Wifi
 } from "lucide-react";
@@ -17,15 +17,21 @@ export type DownloadDetailsRecord = {
   size: string;
   downloaded: string;
   progress: number;
-  status: "downloading" | "paused" | "completed";
+  status: "downloading" | "paused" | "completed" | "failed";
   source: string;
   tint: string;
+  url?: string;
+  addedAt?: number;
+  retryCount?: number;
+  errorMessage?: string;
+  destination?: string;
 };
 
 type DownloadDetailsProps = {
   download: DownloadDetailsRecord;
   onBack: () => void;
   onToggle: () => void;
+  onRetry: () => void;
   onRemove: () => void;
 };
 
@@ -231,14 +237,14 @@ function SpeedHistory({ speed, id }: { speed: number; id: string }) {
   );
 }
 
-export function DownloadDetails({ download, onBack, onToggle, onRemove }: DownloadDetailsProps) {
+export function DownloadDetails({ download, onBack, onToggle, onRetry, onRemove }: DownloadDetailsProps) {
   const previewSpeed = download.status === "downloading" ? 18.42 : 0;
   const peakSpeed = download.status === "downloading" ? 54.2 : 0;
   const averageSpeed = download.status === "downloading" ? 24.12 : 0;
   const totalBytes = bytesFromSize(download.size);
   const downloadedBytes = bytesFromSize(download.downloaded);
   const remainingBytes = Math.max(0, totalBytes - downloadedBytes);
-  const eta = download.status === "completed" ? "Completed" : download.status === "paused" ? "Paused" : previewSpeed > 0 ? formatEta(remainingBytes / (previewSpeed * 1024 * 1024)) : "Waiting for data";
+  const eta = download.status === "completed" ? "Completed" : download.status === "failed" ? "Retry required" : download.status === "paused" ? "Paused" : previewSpeed > 0 ? formatEta(remainingBytes / (previewSpeed * 1024 * 1024)) : "Waiting for data";
   const connections = useMemo(() => createConnections(download, previewSpeed), [download, previewSpeed]);
   const destination = "~/Downloads/" + download.name;
 
@@ -255,11 +261,13 @@ export function DownloadDetails({ download, onBack, onToggle, onRemove }: Downlo
           <StatusBadge status={download.status} />
         </div>
         <div className="detail-action-row">
-          <Button variant="primary" leadingIcon={download.status === "downloading" ? <Pause size={16} /> : <Play size={16} />} disabled={download.status === "completed"} onClick={onToggle}>{download.status === "downloading" ? "Pause download" : download.status === "paused" ? "Resume download" : "Completed"}</Button>
+          <Button variant="primary" leadingIcon={download.status === "failed" ? <RotateCcw size={16}/> : download.status === "downloading" ? <Pause size={16} /> : <Play size={16} />} disabled={download.status === "completed"} onClick={download.status === "failed" ? onRetry : onToggle}>{download.status === "failed" ? "Retry download" : download.status === "downloading" ? "Pause download" : download.status === "paused" ? "Resume download" : "Completed"}</Button>
           <Button variant="secondary" leadingIcon={<FolderOpen size={15} />} disabled title="Folder access will be connected to the desktop engine">Show in folder</Button>
           <Button variant="secondary" leadingIcon={<Trash2 size={15} />} onClick={onRemove}>Remove from list</Button>
         </div>
       </div>
+
+      {download.status === "failed" && <div className="f2-detail-failure" role="status"><AlertCircle size={16}/><div><b>Transfer needs attention</b><span>{download.errorMessage || "The previous attempt did not complete. Retry to create a fresh preview attempt."}</span></div><small>{download.retryCount ?? 0} retries</small></div>}
 
       <div className="detail-overview-grid">
         <AdaptiveSpeedometer speed={previewSpeed} peak={peakSpeed} average={averageSpeed} />
@@ -279,6 +287,18 @@ export function DownloadDetails({ download, onBack, onToggle, onRemove }: Downlo
           </div>
         </section>
       </div>
+
+      <section className="detail-panel f2-properties-panel">
+        <div className="detail-panel-heading"><div><div className="detail-panel-title"><HardDrive size={17}/><h2>File properties</h2></div><p>Source and file information captured by this preview item.</p></div><span className="preview-chip">LOCAL RECORD</span></div>
+        <div className="f2-properties-grid">
+          <div><span>File name</span><b title={download.name}>{download.name}</b></div>
+          <div><span>File type</span><b>{download.kind.toUpperCase()}</b></div>
+          <div><span>Source URL</span><b title={download.url || ""}>{download.url || "Not captured for this sample item"}</b></div>
+          <div><span>Destination</span><b title={download.destination || ""}>{download.destination || "~/Downloads/" + download.name}</b></div>
+          <div><span>Added to FUZE</span><b>{download.addedAt ? new Date(download.addedAt).toLocaleString() : "Sample record · date unavailable"}</b></div>
+          <div><span>Retry attempts</span><b>{download.retryCount ?? 0}</b></div>
+        </div>
+      </section>
 
       <div className="detail-lower-grid">
         <ConnectionBreakdown connections={connections} />
