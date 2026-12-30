@@ -4,6 +4,7 @@ import {
   FileArchive, FileAudio, FileImage, FileVideo, History, RotateCcw, Search,
   ShieldCheck, Trash2, X, Zap
 } from "lucide-react";
+import "./history.css";
 
 export type HistoryDownloadStatus = "downloading" | "paused" | "completed";
 export type HistoryFileKind = "video" | "archive" | "image" | "audio" | "file";
