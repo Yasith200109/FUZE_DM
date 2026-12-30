@@ -1,6 +1,7 @@
 import { useMemo, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import { ArrowDown, ArrowUp, Check, Clock3, GripVertical, Layers3, Pause, Play, Plus, Settings2, Zap } from "lucide-react";
 import "./queue-f3.css";
+import { readPersisted, writePersisted } from "../../lib/persistence";
 import { Button } from "../ui";
 
 export type QueueRecord = {
@@ -30,19 +31,31 @@ type QueueManagerProps = {
 
 const initialAssignments = (downloads: QueueDownload[]) =>
   Object.fromEntries(downloads.map((item, index) => [item.id, index === 0 ? "priority" : index === 2 ? "media" : "standard"]));
+const isStringRecord = (value: unknown): value is Record<string, string> =>
+  !!value && typeof value === "object" && !Array.isArray(value) && Object.values(value).every(item => typeof item === "string");
+const isQueueOrder = (value: unknown): value is Record<string, string[]> =>
+  !!value && typeof value === "object" && !Array.isArray(value) &&
+  Object.values(value).every(items => Array.isArray(items) && items.every(item => typeof item === "string"));
+const initialOrder = (queues: QueueRecord[], downloads: QueueDownload[], assignments: Record<string, string>) =>
+  Object.fromEntries(queues.map(queue => [queue.id, downloads.filter(item => (assignments[item.id] ?? "standard") === queue.id).map(item => item.id)]));
 
 export function QueueManager({ queues, onChange, downloads }: QueueManagerProps) {
   const [selectedQueue, setSelectedQueue] = useState("priority");
-  const [assignments, setAssignments] = useState<Record<string, string>>(() => initialAssignments(downloads));
+  const [assignments, setAssignments] = useState<Record<string, string>>(() =>
+    readPersisted("fuze.queue-assignments.v1", initialAssignments(downloads), isStringRecord)
+  );
   const [order, setOrder] = useState<Record<string, string[]>>(() =>
-    Object.fromEntries(queues.map(queue => [queue.id, downloads.filter(item => (initialAssignments(downloads)[item.id] ?? "standard") === queue.id).map(item => item.id)])
-  ));
+    readPersisted("fuze.queue-order.v1", initialOrder(queues, downloads, initialAssignments(downloads)), isQueueOrder)
+  );
   const [creating, setCreating] = useState(false);
   const [queueName, setQueueName] = useState("");
   const [connectionCount, setConnectionCount] = useState("4");
   const [queueError, setQueueError] = useState("");
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
+
+  useEffect(() => { writePersisted("fuze.queue-assignments.v1", assignments); }, [assignments]);
+  useEffect(() => { writePersisted("fuze.queue-order.v1", order); }, [order]);
 
   const activeQueue = queues.find(queue => queue.id === selectedQueue) ?? queues[0];
   const queueItems = useMemo(() => {
