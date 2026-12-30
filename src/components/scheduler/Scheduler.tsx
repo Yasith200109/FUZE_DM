@@ -3,6 +3,7 @@ import { AlertTriangle, CalendarClock, CalendarDays, Check, Clock3, Edit3, Gauge
 import "./scheduler-f3.css";
 import { Button } from "../ui";
 import { readPersisted, writePersisted } from "../../lib/persistence";
+import { createId } from "../../lib/ids";
 
 export type ScheduleRule = {
   id: string;
@@ -152,7 +153,7 @@ export function Scheduler({ queues }: SchedulerProps) {
     if (editingId) {
       setRules(current => current.map(rule => rule.id === editingId ? { ...next, id: editingId } : rule));
     } else {
-      setRules(current => [...current, { ...next, id: "schedule-" + Date.now() }]);
+      setRules(current => [...current, { ...next, id: createId("schedule") }]);
     }
     setEditingId(null);
     setEditorOpen(false);
