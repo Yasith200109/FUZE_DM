@@ -58,14 +58,17 @@ export function Scheduler({ queues }: SchedulerProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<ScheduleDraft>(() => blankDraft(queues[0] ?? "Standard Queue"));
   const [error, setError] = useState("");
+  const [editorOpen, setEditorOpen] = useState(false);
 
   const openCreate = () => {
+    setEditorOpen(true);
     setEditingId(null);
     setDraft(blankDraft(queues[0] ?? "Standard Queue"));
     setError("");
   };
 
   const openEdit = (rule: ScheduleRule) => {
+    setEditorOpen(true);
     const { id, ...values } = rule;
     setEditingId(id);
     setDraft({ ...values, days: [...values.days] });
@@ -96,6 +99,7 @@ export function Scheduler({ queues }: SchedulerProps) {
       setRules(current => [...current, { ...next, id: "schedule-" + Date.now() }]);
     }
     setEditingId(null);
+    setEditorOpen(false);
     setError("");
   };
 
@@ -169,10 +173,10 @@ export function Scheduler({ queues }: SchedulerProps) {
         </aside>
       </div>
 
-      {editingId !== null || error !== "" || draft.name !== "" ? (
+      {editorOpen ? (
         <div className="scheduler-editor-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { setEditingId(null); setError(""); } }}>
           <section className="scheduler-editor" role="dialog" aria-modal="true" aria-labelledby="scheduler-editor-title">
-            <div className="scheduler-editor-heading"><div><span className="phase5-kicker">{editingId ? "EDIT AUTOMATION" : "NEW AUTOMATION"}</span><h3 id="scheduler-editor-title">{editingId ? "Update schedule" : "Create a schedule"}</h3></div><button type="button" aria-label="Close schedule editor" onClick={() => { setEditingId(null); setDraft(blankDraft(queues[0] ?? "Standard Queue")); setError(""); }}><X size={17} /></button></div>
+            <div className="scheduler-editor-heading"><div><span className="phase5-kicker">{editingId ? "EDIT AUTOMATION" : "NEW AUTOMATION"}</span><h3 id="scheduler-editor-title">{editingId ? "Update schedule" : "Create a schedule"}</h3></div><button type="button" aria-label="Close schedule editor" onClick={() => { setEditingId(null); setEditorOpen(false); setDraft(blankDraft(queues[0] ?? "Standard Queue")); setError(""); }}><X size={17} /></button></div>
             <form onSubmit={saveRule}>
               <label htmlFor="schedule-name">Schedule name</label>
               <input id="schedule-name" autoFocus value={draft.name} onChange={event => changeDraft({ name: event.target.value })} placeholder="e.g. Overnight downloads" maxLength={48} />
@@ -193,7 +197,7 @@ export function Scheduler({ queues }: SchedulerProps) {
                 <div><label htmlFor="schedule-action">When window starts</label><select id="schedule-action" value={draft.action} onChange={event => changeDraft({ action: event.target.value as ScheduleDraft["action"] })}><option value="start">Start queue</option><option value="pause">Pause queue</option></select></div>
               </div>
               {error && <p className="phase5-form-error" role="alert">{error}</p>}
-              <div className="scheduler-editor-footer"><Button type="button" variant="secondary" onClick={() => { setEditingId(null); setDraft(blankDraft(queues[0] ?? "Standard Queue")); setError(""); }}>Cancel</Button><Button type="submit" variant="primary" leadingIcon={<Check size={14} />}>{editingId ? "Save changes" : "Create schedule"}</Button></div>
+              <div className="scheduler-editor-footer"><Button type="button" variant="secondary" onClick={() => { setEditingId(null); setEditorOpen(false); setDraft(blankDraft(queues[0] ?? "Standard Queue")); setError(""); }}>Cancel</Button><Button type="submit" variant="primary" leadingIcon={<Check size={14} />}>{editingId ? "Save changes" : "Create schedule"}</Button></div>
             </form>
           </section>
         </div>
