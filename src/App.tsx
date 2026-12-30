@@ -23,6 +23,7 @@ import { BackupWorkspace, type BackupPayload } from "./components/backup/BackupW
 import { readPersisted, writePersisted } from "./lib/persistence";
 import { createId } from "./lib/ids";
 import { normalizeHttpUrl } from "./lib/urls";
+import { clampGaugeSpeed, getGaugeNeedleRotation, getGaugeProgress, getGaugeTickAngle } from "./lib/speed-gauge";
 
 type PageKey = "overview" | "downloads" | "library" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "history" | "backup" | "settings";
 type DownloadStatus = "downloading" | "queued" | "paused" | "completed" | "failed";
@@ -158,18 +159,59 @@ function FileGlyph({kind,tint}:{kind:FileKind;tint:string}) {
 }
 
 function SpeedGauge({speed=18.42}:{speed?:number}) {
-  const angle=-130+Math.min(speed/60,1)*260;
+  const safeSpeed = clampGaugeSpeed(speed);
+  const progress = getGaugeProgress(safeSpeed);
+  const needleRotation = getGaugeNeedleRotation(safeSpeed);
+
   return <div className="gauge-wrap">
-    <svg viewBox="0 0 230 150" className="gauge-svg" role="img" aria-label={speed.toFixed(2)+" megabytes per second"}>
-      <defs><linearGradient id="gaugeGradient" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#7C3AED"/><stop offset="100%" stopColor="#22D3EE"/></linearGradient></defs>
+    <svg
+      viewBox="0 0 230 154"
+      className="gauge-svg"
+      role="img"
+      aria-label={`Transfer speed ${safeSpeed.toFixed(2)} megabytes per second, on a 0 to 60 megabytes per second scale.`}
+    >
+      <defs>
+        <linearGradient id="gaugeGradient" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#7C3AED"/>
+          <stop offset="100%" stopColor="#22D3EE"/>
+        </linearGradient>
+      </defs>
       <path d="M27 126 A88 88 0 0 1 203 126" fill="none" stroke="var(--line-strong)" strokeWidth="12" strokeLinecap="round"/>
-      <path d="M27 126 A88 88 0 0 1 203 126" fill="none" stroke="url(#gaugeGradient)" strokeWidth="12" strokeLinecap="round" pathLength="100" strokeDasharray={(Math.min(speed/60,1)*78)+" 100"}/>
-      {[0,1,2,3,4,5,6].map(n=>{const a=(-130+n*43.33)*Math.PI/180;return <line key={n} x1={115+Math.cos(a)*70} y1={126+Math.sin(a)*70} x2={115+Math.cos(a)*79} y2={126+Math.sin(a)*79} stroke="var(--muted)" strokeWidth="2" strokeLinecap="round"/>;})}
-      <g transform={"rotate("+angle+" 115 126)"}><path d="M115 126 L115 49" stroke="var(--text)" strokeWidth="3" strokeLinecap="round"/><circle cx="115" cy="126" r="7" fill="var(--text)"/><circle cx="115" cy="126" r="3" fill="#22D3EE"/></g>
-      <text x="25" y="146" className="gauge-label">0</text><text x="194" y="146" className="gauge-label">60</text>
+      <path
+        d="M27 126 A88 88 0 0 1 203 126"
+        fill="none"
+        stroke="url(#gaugeGradient)"
+        strokeWidth="12"
+        strokeLinecap="round"
+        pathLength="100"
+        strokeDasharray={`${progress * 100} 100`}
+      />
+      {Array.from({length:7},(_,index)=>{
+        const radians = getGaugeTickAngle(index) * Math.PI / 180;
+        const innerRadius = 70;
+        const outerRadius = 79;
+        return <line
+          key={index}
+          x1={115 + Math.cos(radians) * innerRadius}
+          y1={126 + Math.sin(radians) * innerRadius}
+          x2={115 + Math.cos(radians) * outerRadius}
+          y2={126 + Math.sin(radians) * outerRadius}
+          stroke="var(--muted)"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />;
+      })}
+      <g className="gauge-needle" transform={`rotate(${needleRotation} 115 126)`}>
+        <path d="M115 49 L111.5 122 L118.5 122 Z" fill="var(--text)"/>
+        <path d="M115 59 L115 116" stroke="#22D3EE" strokeWidth="1.5" strokeLinecap="round"/>
+      </g>
+      <circle cx="115" cy="126" r="7" fill="var(--text)"/>
+      <circle cx="115" cy="126" r="3" fill="#22D3EE"/>
+      <text x="24" y="148" className="gauge-label">0</text>
+      <text x="206" y="148" textAnchor="end" className="gauge-label">60</text>
     </svg>
-    <div className="gauge-reading"><strong>{speed.toFixed(2)}</strong><span>MB/s</span></div>
-    <div className="gauge-caption"><i className="live-dot"/> SAMPLE SPEED PREVIEW</div>
+    <div className="gauge-reading"><strong>{safeSpeed.toFixed(2)}</strong><span>MB/s</span></div>
+    <div className="gauge-caption"><i className="live-dot" aria-hidden="true"/> SPEED PREVIEW</div>
   </div>;
 }
 
