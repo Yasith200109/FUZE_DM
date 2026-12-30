@@ -210,9 +210,10 @@ export default function App() {
     const target=downloads.find(d=>d.id===id);
     if(!target||(target.status!=="downloading"&&target.status!=="paused"&&target.status!=="queued")) return;
     setDownloads(list=>list.map(d=>d.id===id?{...d,status:d.status==="downloading"?"paused":"downloading"}:d));
-    recordActivity(target.status==="downloading"?"paused":"resumed",target.status==="downloading"?"Download paused":"Download resumed",target.name);
+    recordActivity(target.status==="downloading"?"paused":"resumed",target.status==="downloading"?"Download paused":target.status==="queued"?"Queued preview started":"Download resumed",target.name);
+    if(target.status==="queued") setStatusFilter("all");
     setSelectedIds(ids=>ids.filter(value=>value!==id));
-    setToast(target.status==="downloading"?"Download paused":"Download resumed");
+    setToast(target.status==="downloading"?"Download paused":target.status==="queued"?"Queued preview started":"Download resumed");
   };
   const retryDownload=(id:string)=>{
     const target=downloads.find(item=>item.id===id);
