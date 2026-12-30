@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type Dispatch, type FormEvent, type SetSt
 import { ArrowDown, ArrowUp, Check, Clock3, GripVertical, Layers3, Pause, Play, Plus, Settings2, Zap } from "lucide-react";
 import "./queue-f3.css";
 import { readPersisted, writePersisted } from "../../lib/persistence";
+import { createId } from "../../lib/ids";
 import { Button } from "../ui";
 
 export type QueueRecord = {
@@ -122,7 +123,7 @@ export function QueueManager({ queues, onChange, downloads }: QueueManagerProps)
     }
     const colors: QueueRecord["tint"][] = ["violet", "cyan", "blue", "orange"];
     const next: QueueRecord = {
-      id: "queue-" + Date.now(),
+      id: createId("queue"),
       name: clean,
       maxConnections: Number(connectionCount),
       enabled: true,
