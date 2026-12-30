@@ -78,3 +78,7 @@
   .video-f5-workflow-step>span { display:none; }
   .video-f5-workflow-line { flex:1; width:auto; }
 }
+
+/* Queued state is shared by Downloads, History, Library and Queue Manager. */
+.history-status.queued { color:#A98AF8; background:rgba(124,58,237,.1); }
+.queue-item-status.queued { color:#B69AFB; background:rgba(124,58,237,.12); }
