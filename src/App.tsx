@@ -15,6 +15,7 @@ import { AddDownloadDialog } from "./components/downloads/AddDownloadDialog";
 import { VideoGrabber } from "./components/video/VideoGrabber";
 import { QueueManager, type QueueRecord } from "./components/queues/QueueManager";
 import { Scheduler } from "./components/scheduler/Scheduler";
+import { APP_DEFAULT_PREFERENCES, SettingsWorkspace, type AppPreferences } from "./components/settings/SettingsWorkspace";
 import { TorrentManager } from "./components/torrents/TorrentManager";
 
 type PageKey = "overview" | "downloads" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "settings";
@@ -45,7 +46,7 @@ const meta: Record<PageKey,{title:string;subtitle:string}> = {
   scheduler:{title:"Scheduler",subtitle:"Let FUZE work around your schedule."},
   torrents:{title:"Torrents",subtitle:"Manage peer-to-peer transfers in one workspace."},
   completed:{title:"Completed",subtitle:"Your finished downloads, ready when you are."},
-  settings:{title:"Settings",subtitle:"Tune FUZE to work exactly how you like."}
+  settings:{title:"Settings",subtitle:"Fine-tune the app, transfer defaults and desktop preferences."}
 };
 const groups:{title:string;items:NavLink[]}[] = [
   {title:"WORKSPACE",items:[
@@ -98,7 +99,14 @@ export default function App() {
   const [selected,setSelected]=useState("1");
   const [search,setSearch]=useState("");
   const [modal,setModal]=useState(false);
-  const [theme,setTheme]=useState<"dark"|"light">("dark");
+  const [preferences,setPreferences]=useState<AppPreferences>(()=>{
+    try {
+      const stored=typeof window!=="undefined"?window.localStorage.getItem("fuze.preferences.v1"):null;
+      return stored?{...APP_DEFAULT_PREFERENCES,...JSON.parse(stored)} as AppPreferences:{...APP_DEFAULT_PREFERENCES};
+    } catch { return {...APP_DEFAULT_PREFERENCES}; }
+  });
+  const theme=preferences.theme;
+  const setTheme=(value:"dark"|"light")=>setPreferences(current=>({...current,theme:value}));
   const [toast,setToast]=useState("");
   const [expanded,setExpanded]=useState(false);
   const [statusFilter,setStatusFilter]=useState<DownloadFilter>("all");
@@ -110,7 +118,15 @@ export default function App() {
     {id:"media",name:"Media Queue",maxConnections:2,enabled:false,tint:"blue"}
   ]);
 
-  useEffect(()=>{document.documentElement.dataset.theme=theme;},[theme]);
+  useEffect(()=>{
+    const root=document.documentElement;
+    root.dataset.theme=preferences.theme;
+    root.dataset.compact=preferences.compactMode?"true":"false";
+    const palette={violet:{hex:"#7C3AED",rgb:"124,58,237"},cyan:{hex:"#0891B2",rgb:"8,145,178"},blue:{hex:"#2563EB",rgb:"37,99,235"}} as const;
+    root.style.setProperty("--fuze-accent",palette[preferences.accent].hex);
+    root.style.setProperty("--fuze-accent-rgb",palette[preferences.accent].rgb);
+    try { window.localStorage.setItem("fuze.preferences.v1",JSON.stringify(preferences)); } catch { /* Preferences remain available for this session if storage is unavailable. */ }
+  },[preferences]);
   useEffect(()=>{if(!toast)return;const timer=window.setTimeout(()=>setToast(""),2600);return()=>window.clearTimeout(timer);},[toast]);
   useEffect(()=>{const onKeyDown=(event:KeyboardEvent)=>{const mod=event.metaKey||event.ctrlKey;if(mod&&event.key.toLowerCase()==="n"){event.preventDefault();setModal(true);}if(mod&&event.key.toLowerCase()==="k"){event.preventDefault();document.querySelector<HTMLInputElement>(".search-box input")?.focus();}if(event.key==="Escape")setModal(false);};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);},[]);
 
@@ -207,13 +223,7 @@ export default function App() {
       <div className="content-scroll">
         {page!=="details"&&<div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions">{page==="overview"&&<Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button>}{(page==="overview"||page==="downloads"||page==="completed")&&<Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button>}</div></div>}
 
-        {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage("downloads")} onToggle={()=>toggle(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage("downloads");}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="settings"?<section className="settings-panel">
-          <SectionHeading className="section-heading" title="Appearance" description="Make FUZE feel right at home." />
-          <div className="settings-row"><div className="setting-icon"><Sun size={18}/></div><div className="setting-copy"><b>Color theme</b><span>Choose how FUZE looks on this device.</span></div><div className="theme-select"><button className={theme==="dark"?"selected":""} onClick={()=>setTheme("dark")}><Moon size={15}/>Dark</button><button className={theme==="light"?"selected":""} onClick={()=>setTheme("light")}><Sun size={15}/>Light</button></div></div>
-          <div className="settings-row"><div className="setting-icon cyan"><Zap size={18}/></div><div className="setting-copy"><b>Smart acceleration</b><span>Automatically optimize connections for each server.</span></div><span className="settings-status"><i className="live-dot"/>Enabled</span></div>
-          <div className="settings-row"><div className="setting-icon purple"><ShieldCheck size={18}/></div><div className="setting-copy"><b>Security scanning</b><span>Scan completed files before opening.</span></div><span className="settings-status">Enabled</span></div>
-          <div className="settings-row"><div className="setting-icon orange"><HardDrive size={18}/></div><div className="setting-copy"><b>Default download location</b><span>~/Downloads</span></div><Button variant="secondary" size="sm" onClick={()=>setToast("Folder picker will be connected to Tauri")}>Change folder</Button></div>
-        </section>:page==="overview"||page==="downloads"||page==="completed"?<>
+        {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage("downloads")} onToggle={()=>toggle(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage("downloads");}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="settings"?<SettingsWorkspace preferences={preferences} onChange={changes=>setPreferences(current=>({...current,...changes}))} onReset={()=>{setPreferences({...APP_DEFAULT_PREFERENCES});setToast("Preferences restored to defaults");}} onToast={setToast}/>:page==="overview"||page==="downloads"||page==="completed"?<>
           <section className="metrics-grid" aria-label="Download library summary">
             <div className="metric-card"><div className="metric-top"><span>Active downloads</span><span className="metric-icon purple"><CloudDownload size={17}/></span></div><div className="metric-value">{String(active).padStart(2,"0")}<small> / {String(downloads.length).padStart(2,"0")}</small></div><div className="metric-foot"><b className="metric-positive">{active} running</b><span>Current library</span></div></div>
             <div className="metric-card"><div className="metric-top"><span>Paused</span><span className="metric-icon cyan"><Pause size={17}/></span></div><div className="metric-value">{String(paused).padStart(2,"0")}</div><div className="metric-foot"><span>Waiting to resume</span><span>Manual control</span></div></div>
