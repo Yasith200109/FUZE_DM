@@ -1,0 +1,136 @@
+/* Phase F7 — final shell polish, keyboard access and responsive guardrails */
+
+/* Keep keyboard users oriented when moving between major workspace regions. */
+.skip-to-content {
+  position: fixed;
+  z-index: 10000;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  transform: translateY(calc(-100% - 18px));
+  border: 1px solid var(--fuze-brand-cyan);
+  border-radius: var(--fuze-radius-sm);
+  color: #fff;
+  background: #171329;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .28);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform var(--fuze-motion-fast) var(--fuze-ease-standard);
+}
+
+.skip-to-content:focus,
+.skip-to-content:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--fuze-brand-cyan);
+  outline-offset: 3px;
+}
+
+.app-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  min-width: 0;
+}
+
+.main-area {
+  min-height: 0;
+  min-width: 0;
+}
+
+#main-content {
+  scroll-margin-block-start: 12px;
+}
+
+#main-content:focus {
+  outline: none;
+}
+
+.content-scroll {
+  min-height: 0;
+  overscroll-behavior-y: contain;
+  scroll-padding-block: 16px;
+  -webkit-overflow-scrolling: touch;
+}
+
+:where(button, a, input, textarea, select, [role="button"]) {
+  touch-action: manipulation;
+}
+
+:where(img, video, canvas, svg) {
+  max-inline-size: 100%;
+}
+
+:where(.nav-item, .new-download-button, .help-button, .primary-button, .secondary-button, .icon-button) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(.nav-item, .new-download-button, .help-button, .primary-button, .secondary-button, .icon-button):focus-visible {
+  outline: 2px solid var(--fuze-brand-cyan);
+  outline-offset: 3px;
+}
+
+.toast {
+  max-width: min(520px, calc(100vw - 28px));
+  overflow-wrap: anywhere;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+@media (max-width: 720px) {
+  .app-shell {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  .main-area {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .topbar {
+    padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
+  }
+
+  .content-scroll {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 420px) {
+  .topbar-actions {
+    min-width: 0;
+  }
+
+  .search-box {
+    width: min(32vw, 130px);
+  }
+
+  .breadcrumb {
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .breadcrumb b {
+    max-width: 34vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skip-to-content {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .skip-to-content,
+  :where(button, a, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
+    box-shadow: none;
+  }
+}

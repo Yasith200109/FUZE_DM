@@ -1,0 +1,35 @@
+.f2-add-modal{width:min(590px,calc(100vw - 30px));max-height:min(88vh,850px);overflow:auto}
+.f2-mode-tabs{display:flex;gap:5px;margin:0 0 19px;padding:4px;border:1px solid var(--line);border-radius:9px;background:var(--panel-soft)}
+.f2-mode-tabs>button{height:34px;display:flex;align-items:center;justify-content:center;gap:7px;flex:1;color:var(--muted);border:1px solid transparent;border-radius:6px;background:transparent;font-family:inherit;font-size:9px;font-weight:700;cursor:pointer}
+.f2-mode-tabs>button.active{color:var(--fuze-accent);border-color:rgba(var(--fuze-accent-rgb,124,58,237),.2);background:var(--panel)}
+.f2-label-hint{margin-left:7px;color:var(--muted);font-size:7px;letter-spacing:.08em}
+.f2-batch-input{width:100%;min-height:132px;resize:vertical;padding:12px;color:var(--text);border:1px solid var(--line-strong);border-radius:8px;outline:0;background:var(--panel-soft);font:500 10px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace}
+.f2-batch-input:focus{border-color:var(--fuze-accent);box-shadow:0 0 0 3px rgba(var(--fuze-accent-rgb,124,58,237),.1)}
+.f2-batch-input::placeholder{color:var(--muted);opacity:.7}
+.f2-inline-hint{margin:7px 0 0;color:var(--muted);font-size:8px;line-height:1.55}
+.f2-batch-counts{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0 8px}
+.f2-batch-counts>span{padding:5px 8px;color:var(--muted);border:1px solid var(--line);border-radius:6px;background:var(--panel-soft);font-size:7px}
+.f2-batch-counts b{color:var(--text);font-size:8px}
+.f2-batch-preview{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:9px;background:var(--panel-soft)}
+.f2-batch-row{display:flex;align-items:center;gap:9px;min-height:45px;padding:7px 10px;border-bottom:1px solid var(--line)}
+.f2-batch-row:last-of-type{border-bottom:0}
+.f2-candidate-dot{width:7px;height:7px;flex:0 0 auto;border-radius:50%;background:#43C99A}
+.f2-candidate-dot.duplicate,.f2-candidate-dot.conflict{background:#DCA45C}.f2-candidate-dot.invalid{background:#E17F7F}
+.f2-batch-row>div{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
+.f2-batch-row>div>b{overflow:hidden;color:var(--text);font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.f2-batch-row>div>small{overflow:hidden;color:var(--muted);font-size:7px;text-overflow:ellipsis;white-space:nowrap}
+.f2-candidate-state{flex:0 0 auto;color:#43C99A;font-size:7px;font-weight:800}
+.f2-candidate-state.duplicate,.f2-candidate-state.conflict{color:#DCA45C}.f2-candidate-state.invalid{color:#E17F7F}
+.f2-more-rows{padding:8px 10px;color:var(--muted);font-size:7px}
+.f2-conflict-box{margin-top:13px;padding:11px;border:1px solid rgba(220,164,92,.24);border-radius:9px;background:rgba(220,164,92,.045)}
+.f2-conflict-heading{display:flex;align-items:center;gap:7px;color:#DCA45C;font-size:8px}
+.f2-strategy-options{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}
+.f2-strategy-options>button{display:flex;align-items:flex-start;gap:8px;padding:9px;text-align:left;border:1px solid var(--line);border-radius:7px;background:var(--panel);cursor:pointer}
+.f2-strategy-options>button.active{border-color:rgba(var(--fuze-accent-rgb,124,58,237),.5);background:rgba(var(--fuze-accent-rgb,124,58,237),.06)}
+.f2-radio-dot{width:11px;height:11px;flex:0 0 auto;margin-top:2px;border:1px solid var(--muted);border-radius:50%}
+.f2-strategy-options>button.active .f2-radio-dot{border:3px solid var(--fuze-accent)}
+.f2-strategy-options>button>span:last-child{display:flex;flex-direction:column;gap:4px}
+.f2-strategy-options b{color:var(--text);font-size:8px}.f2-strategy-options small{color:var(--muted);font-size:7px;line-height:1.5}
+.f2-single-state{display:flex;align-items:center;gap:7px;margin-top:10px;padding:9px;color:#DCA45C;border:1px solid rgba(220,164,92,.22);border-radius:7px;background:rgba(220,164,92,.05);font-size:8px}
+.f2-single-state.invalid{color:#E17F7F;border-color:rgba(225,127,127,.2);background:rgba(225,127,127,.04)}
+@media(max-width:540px){.f2-strategy-options{grid-template-columns:1fr}.f2-batch-counts{gap:5px}.f2-batch-row{gap:7px;padding:7px}.f2-candidate-state{font-size:6px}}
