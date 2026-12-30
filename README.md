@@ -143,3 +143,16 @@ Phase F11 adds typed engine status, capability, download, and event contracts pl
 Phase F12 completes the frontend hardening pass with collision-resistant IDs, strict HTTP/HTTPS URL normalization, safe JSON export handling, production document metadata, supported Vite/Vitest/jsdom tooling and Recharts v3. CI now reports dependency advisories and blocks high/critical vulnerabilities. See [the Phase F12 guide](docs/PHASE_F12_PRODUCTION_POLISH.md).
 
 **Important:** this completes the frontend code track, not the native transfer engine. Browser-local preview behavior stays clearly separated from the Tauri/Rust implementation.
+
+
+## Frontend Release Status — Complete (F1–F14)
+
+The FUZE frontend track is complete and merged to `main`. The final release includes the F1–F12 workspaces and hardening, plus the F13/F14 analog speedometer alignment correction shared by Overview and Download Details.
+
+**Final CI verification on main:**
+- 27 unit tests passed across 6 test files.
+- TypeScript validation passed.
+- Vite production build passed.
+- Dependency security threshold passed; npm audit reported no known advisories.
+
+**Frontend boundary:** FUZE currently provides the complete desktop frontend and a typed native-engine adapter contract. Actual HTTP downloads and resume, BitTorrent networking, media extraction, background scheduling, OS permissions, file-system operations and live transfer telemetry still require the separate Tauri v2 / Rust engine implementation. UI preview data must not be treated as a real transfer.
