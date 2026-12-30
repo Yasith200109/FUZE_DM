@@ -50,3 +50,10 @@ Phase 5 adds interactive queue groups with per-queue connection-limit settings, 
 Phase 6 adds a dedicated peer-to-peer workspace with local magnet URI / direct .torrent URL validation, categorized torrent jobs, progress and swarm-stat previews, queue filters, pause/resume/remove/recheck preview controls and an inspector panel. See [the Phase 6 guide](docs/PHASE_6_TORRENT_MANAGER.md) for the validation rules and backend boundary.
 
 **Important:** the torrent list and swarm figures are sample frontend state. Magnet links are parsed locally for their BitTorrent info hash and tracker-entry count; direct .torrent links are checked for URL shape only. FUZE does not contact trackers or DHT nodes, retrieve metadata, connect to peers, read torrent files, transfer pieces or seed payloads until the native BitTorrent engine is integrated.
+
+
+## Advanced Settings and Preferences
+
+Phase 7 introduces a categorized Preferences workspace for General, Appearance, Downloads, Network, Notifications, Privacy & Safety and Updates. Theme/accent color, compact layout, destination path, transfer limits, notification choices and other preferences are stored locally in the browser preview. See [the Phase 7 guide](docs/PHASE_7_ADVANCED_SETTINGS.md) for saved settings and native-integration boundaries.
+
+**Important:** local preference storage does not apply operating-system startup/tray behavior, open a native folder picker, deliver system notifications, scan files, monitor the clipboard, check for updates or enforce network/connection limits. Those actions require native desktop services.
