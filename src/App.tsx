@@ -20,6 +20,7 @@ import { APP_DEFAULT_PREFERENCES, SettingsWorkspace, type AppPreferences } from 
 import { TorrentManager } from "./components/torrents/TorrentManager";
 import { HistoryWorkspace, type ActivityRecord, type RemovedHistoryDownload } from "./components/history/HistoryWorkspace";
 import { BackupWorkspace, type BackupPayload } from "./components/backup/BackupWorkspace";
+import { readPersisted, writePersisted } from "./lib/persistence";
 
 type PageKey = "overview" | "downloads" | "library" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "history" | "backup" | "settings";
 type DownloadStatus = "downloading" | "queued" | "paused" | "completed" | "failed";
@@ -72,6 +73,58 @@ const groups:{title:string;items:NavLink[]}[] = [
   ]}
 ];
 
+const initialQueues: QueueRecord[] = [
+  {id:"priority",name:"Priority Queue",maxConnections:8,enabled:true,tint:"violet",priority:"urgent",maxBandwidthMbps:0},
+  {id:"standard",name:"Standard Queue",maxConnections:4,enabled:true,tint:"cyan",priority:"normal",maxBandwidthMbps:0},
+  {id:"media",name:"Media Queue",maxConnections:2,enabled:false,tint:"blue",priority:"low",maxBandwidthMbps:12}
+];
+function isRecord(value: unknown): value is Record<string, unknown> { return !!value && typeof value === "object" && !Array.isArray(value); }
+function isDownloadItem(value: unknown): value is DownloadItem {
+  if (!isRecord(value)) return false;
+  return typeof value.id === "string" && typeof value.name === "string" &&
+    ["video","archive","image","audio","file"].includes(String(value.kind)) &&
+    typeof value.size === "string" && typeof value.downloaded === "string" &&
+    typeof value.progress === "number" && Number.isFinite(value.progress) && value.progress >= 0 && value.progress <= 100 &&
+    ["downloading","queued","paused","completed","failed"].includes(String(value.status)) &&
+    typeof value.source === "string" && typeof value.tint === "string" &&
+    (value.url === undefined || typeof value.url === "string") &&
+    (value.addedAt === undefined || typeof value.addedAt === "number") &&
+    (value.retryCount === undefined || typeof value.retryCount === "number") &&
+    (value.errorMessage === undefined || typeof value.errorMessage === "string") &&
+    (value.destination === undefined || typeof value.destination === "string");
+}
+function isDownloadList(value: unknown): value is DownloadItem[] { return Array.isArray(value) && value.every(isDownloadItem); }
+function isActivityList(value: unknown): value is ActivityRecord[] {
+  return Array.isArray(value) && value.every(item => isRecord(item) &&
+    typeof item.id === "string" && ["added","queued","paused","resumed","removed","restored"].includes(String(item.kind)) &&
+    typeof item.title === "string" && typeof item.detail === "string" &&
+    typeof item.timestamp === "number" && Number.isFinite(item.timestamp));
+}
+function isRemovedDownloadList(value: unknown): value is RemovedHistoryDownload[] {
+  return Array.isArray(value) && value.every(item => isDownloadItem(item) && isRecord(item) && typeof item.removedAt === "number" && Number.isFinite(item.removedAt));
+}
+function isQueueList(value: unknown): value is QueueRecord[] {
+  return Array.isArray(value) && value.every(item => isRecord(item) &&
+    typeof item.id === "string" && typeof item.name === "string" &&
+    typeof item.maxConnections === "number" && Number.isInteger(item.maxConnections) && item.maxConnections >= 1 && item.maxConnections <= 64 &&
+    typeof item.enabled === "boolean" && ["violet","cyan","blue","orange"].includes(String(item.tint)) &&
+    (item.priority === undefined || ["urgent","high","normal","low"].includes(String(item.priority))) &&
+    (item.maxBandwidthMbps === undefined || (typeof item.maxBandwidthMbps === "number" && Number.isFinite(item.maxBandwidthMbps) && item.maxBandwidthMbps >= 0)));
+}
+function isPartialPreferences(value: unknown): value is Partial<AppPreferences> {
+  if (!isRecord(value)) return false;
+  const defaults = APP_DEFAULT_PREFERENCES as unknown as Record<string, unknown>;
+  return Object.entries(value).every(([key, entry]) => {
+    if (!Object.prototype.hasOwnProperty.call(defaults, key)) return false;
+    if (key === "theme") return entry === "dark" || entry === "light";
+    if (key === "accent") return entry === "violet" || entry === "cyan" || entry === "blue";
+    if (key === "updateChannel") return entry === "stable" || entry === "preview";
+    const fallback = defaults[key];
+    if (typeof fallback !== typeof entry) return false;
+    return typeof entry !== "number" || (Number.isFinite(entry) && entry >= 0);
+  });
+}
+
 function sizeInBytes(size: string): number {
   const match = size.trim().match(/^([\d.]+)\s*(B|KB|MB|GB|TB)$/i);
   if (!match) return -1;
@@ -120,30 +173,16 @@ function SpeedGauge({speed=18.42}:{speed?:number}) {
 
 export default function App() {
   const [page,setPage]=useState<PageKey>("overview");
-  const [downloads,setDownloads]=useState(seed);
-  const [activities,setActivities]=useState<ActivityRecord[]>(()=>{
-    try {
-      const stored=typeof window!=="undefined"?window.localStorage.getItem("fuze.activity.v1"):null;
-      const parsed=stored?JSON.parse(stored):[];
-      return Array.isArray(parsed)?parsed.slice(0,250):[];
-    } catch { return []; }
-  });
-  const [removedDownloads,setRemovedDownloads]=useState<RemovedHistoryDownload[]>(()=>{
-    try {
-      const stored=typeof window!=="undefined"?window.localStorage.getItem("fuze.removed-downloads.v1"):null;
-      const parsed=stored?JSON.parse(stored):[];
-      return Array.isArray(parsed)?parsed.slice(0,100):[];
-    } catch { return []; }
-  });
+  const [downloads,setDownloads]=useState<DownloadItem[]>(()=>readPersisted("fuze.downloads.v1",seed,isDownloadList));
+  const [activities,setActivities]=useState<ActivityRecord[]>(()=>readPersisted("fuze.activity.v1",[],isActivityList).slice(0,250));
+  const [removedDownloads,setRemovedDownloads]=useState<RemovedHistoryDownload[]>(()=>readPersisted("fuze.removed-downloads.v1",[],isRemovedDownloadList).slice(0,100));
   const [selected,setSelected]=useState("1");
   const [detailsReturnPage,setDetailsReturnPage]=useState<"downloads"|"library"|"completed">("downloads");
   const [search,setSearch]=useState("");
   const [modal,setModal]=useState(false);
   const [preferences,setPreferences]=useState<AppPreferences>(()=>{
-    try {
-      const stored=typeof window!=="undefined"?window.localStorage.getItem("fuze.preferences.v1"):null;
-      return stored?{...APP_DEFAULT_PREFERENCES,...JSON.parse(stored)} as AppPreferences:{...APP_DEFAULT_PREFERENCES};
-    } catch { return {...APP_DEFAULT_PREFERENCES}; }
+    const stored=readPersisted<Partial<AppPreferences>>("fuze.preferences.v1",{},isPartialPreferences);
+    return {...APP_DEFAULT_PREFERENCES,...stored};
   });
   const theme=preferences.theme;
   const setTheme=(value:"dark"|"light")=>setPreferences(current=>({...current,theme:value}));
@@ -152,12 +191,10 @@ export default function App() {
   const [statusFilter,setStatusFilter]=useState<DownloadFilter>("all");
   const [sortBy,setSortBy]=useState<DownloadSort>("recent");
   const [selectedIds,setSelectedIds]=useState<string[]>([]);
-  const [queues,setQueues]=useState<QueueRecord[]>([
-    {id:"priority",name:"Priority Queue",maxConnections:8,enabled:true,tint:"violet",priority:"urgent",maxBandwidthMbps:0},
-    {id:"standard",name:"Standard Queue",maxConnections:4,enabled:true,tint:"cyan",priority:"normal",maxBandwidthMbps:0},
-    {id:"media",name:"Media Queue",maxConnections:2,enabled:false,tint:"blue",priority:"low",maxBandwidthMbps:12}
-  ]);
+  const [queues,setQueues]=useState<QueueRecord[]>(()=>readPersisted("fuze.queues.v1",initialQueues,isQueueList));
 
+  useEffect(()=>{ writePersisted("fuze.downloads.v1",downloads); },[downloads]);
+  useEffect(()=>{ writePersisted("fuze.queues.v1",queues); },[queues]);
   useEffect(()=>{
     const root=document.documentElement;
     root.dataset.theme=preferences.theme;
@@ -165,13 +202,13 @@ export default function App() {
     const palette={violet:{hex:"#7C3AED",rgb:"124,58,237"},cyan:{hex:"#0891B2",rgb:"8,145,178"},blue:{hex:"#2563EB",rgb:"37,99,235"}} as const;
     root.style.setProperty("--fuze-accent",palette[preferences.accent].hex);
     root.style.setProperty("--fuze-accent-rgb",palette[preferences.accent].rgb);
-    try { window.localStorage.setItem("fuze.preferences.v1",JSON.stringify(preferences)); } catch { /* Preferences remain available for this session if storage is unavailable. */ }
+    writePersisted("fuze.preferences.v1",preferences);
   },[preferences]);
   useEffect(()=>{
-    try { window.localStorage.setItem("fuze.activity.v1",JSON.stringify(activities)); } catch { /* Activity remains in memory for this session if storage is unavailable. */ }
+    writePersisted("fuze.activity.v1",activities);
   },[activities]);
   useEffect(()=>{
-    try { window.localStorage.setItem("fuze.removed-downloads.v1",JSON.stringify(removedDownloads)); } catch { /* Recently removed items remain in memory for this session if storage is unavailable. */ }
+    writePersisted("fuze.removed-downloads.v1",removedDownloads);
   },[removedDownloads]);
   useEffect(()=>{if(!toast)return;const timer=window.setTimeout(()=>setToast(""),2600);return()=>window.clearTimeout(timer);},[toast]);
   useEffect(()=>{const onKeyDown=(event:KeyboardEvent)=>{const mod=event.metaKey||event.ctrlKey;if(mod&&event.key.toLowerCase()==="n"){event.preventDefault();setModal(true);}if(mod&&event.key.toLowerCase()==="k"){event.preventDefault();document.querySelector<HTMLInputElement>(".search-box input")?.focus();}if(event.key==="Escape")setModal(false);};window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);},[]);
