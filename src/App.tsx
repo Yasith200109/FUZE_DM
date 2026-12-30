@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent, type ComponentType } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, Bell, CalendarClock,
   Check, CheckCircle2, ChevronDown, ChevronRight, CircleHelp, CloudDownload,
   FileArchive, FileAudio, FileImage, FileVideo, FolderOpen, Gauge, Globe2,
   HardDrive, Layers3, LayoutDashboard, ListFilter, Magnet, Moon, MoreHorizontal,
-  Pause, Play, Plus, Search, Settings, ShieldCheck, Sun, Wifi, X, Zap, Sparkles
+  Pause, Play, Plus, Search, Settings, ShieldCheck, Sun, Wifi, X, Zap, Sparkles, type LucideIcon
 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
@@ -13,7 +13,7 @@ type PageKey = "overview" | "downloads" | "video" | "queues" | "scheduler" | "to
 type DownloadStatus = "downloading" | "paused" | "completed";
 type FileKind = "video" | "archive" | "image" | "audio" | "file";
 type DownloadItem = { id: string; name: string; kind: FileKind; size: string; downloaded: string; progress: number; status: DownloadStatus; source: string; tint: string };
-type NavLink = { key: PageKey; label: string; icon: ComponentType<{size?:number;strokeWidth?:number}>; tag?: string; count?: string };
+type NavLink = { key: PageKey; label: string; icon: LucideIcon; tag?: string; count?: string };
 
 const seed: DownloadItem[] = [
   { id:"1", name:"The Grand Budapest Hotel (2014).mkv", kind:"video", size:"2.84 GB", downloaded:"1.92 GB", progress:68, status:"downloading", source:"cdn.media-source.net", tint:"violet" },
