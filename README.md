@@ -20,3 +20,7 @@ The current dashboard uses local demo state. Keep the UI decoupled from the engi
 ## Design system
 
 Phase 1 establishes the shared FUZE visual foundation in `src/styles/tokens.css` and `src/styles/foundation.css`, with reusable controls exported from `src/components/ui`. See [the Phase 1 design-system guide](docs/PHASE_1_DESIGN_SYSTEM.md) for token and component conventions.
+
+## Dashboard and download management
+
+Phase 2 adds status filters, sorting, search, per-item controls, multi-selection and bulk actions to the local preview download library. See [the Phase 2 dashboard guide](docs/PHASE_2_DASHBOARD_DOWNLOADS.md) for the interaction and demo-data boundaries.
