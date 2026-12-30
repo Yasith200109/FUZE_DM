@@ -72,8 +72,8 @@ export function QueueManager({ queues, onChange, downloads }: QueueManagerProps)
     const from = ids.indexOf(sourceId);
     const to = ids.indexOf(targetId);
     if (from < 0 || to < 0) return;
-    ids.splice(from, 1);
-    ids.splice(to, 0, sourceId);
+    const [moving] = ids.splice(from, 1);
+    ids.splice(from < to ? to - 1 : to, 0, moving);
     setOrder(current => ({ ...current, [activeQueue.id]: ids }));
   };
 
