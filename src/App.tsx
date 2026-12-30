@@ -13,6 +13,8 @@ import { Button, IconButton, SectionHeading, StatusBadge } from "./components/ui
 import { DownloadDetails } from "./components/downloads/DownloadDetails";
 import { AddDownloadDialog } from "./components/downloads/AddDownloadDialog";
 import { VideoGrabber } from "./components/video/VideoGrabber";
+import { QueueManager, type QueueRecord } from "./components/queues/QueueManager";
+import { Scheduler } from "./components/scheduler/Scheduler";
 
 type PageKey = "overview" | "downloads" | "details" | "video" | "queues" | "scheduler" | "torrents" | "completed" | "settings";
 type DownloadStatus = "downloading" | "paused" | "completed";
@@ -101,6 +103,11 @@ export default function App() {
   const [statusFilter,setStatusFilter]=useState<DownloadFilter>("all");
   const [sortBy,setSortBy]=useState<DownloadSort>("recent");
   const [selectedIds,setSelectedIds]=useState<string[]>([]);
+  const [queues,setQueues]=useState<QueueRecord[]>([
+    {id:"priority",name:"Priority Queue",maxConnections:8,enabled:true,tint:"violet"},
+    {id:"standard",name:"Standard Queue",maxConnections:4,enabled:true,tint:"cyan"},
+    {id:"media",name:"Media Queue",maxConnections:2,enabled:false,tint:"blue"}
+  ]);
 
   useEffect(()=>{document.documentElement.dataset.theme=theme;},[theme]);
   useEffect(()=>{if(!toast)return;const timer=window.setTimeout(()=>setToast(""),2600);return()=>window.clearTimeout(timer);},[toast]);
@@ -256,7 +263,11 @@ export default function App() {
             const fileName=base+"_"+preset.id+"."+preset.extension;
             const item:DownloadItem={id:String(Date.now()),name:fileName,kind:preset.extension==="m4a"?"audio":"video",size:preset.size.replace(/^≈\s*/,""),downloaded:"0 MB",progress:0,status:"downloading",source:parsed.hostname,tint:"violet"};
             setDownloads(list=>[item,...list]);setSelected(item.id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setToast("Preview item queued · no media extracted");
-          }}/>:<section className="coming-workspace"><div className="coming-visual"><div className="coming-orbit orbit-one"/><div className="coming-orbit orbit-two"/><div className="coming-core"><img src="/fuze-icon.svg" alt=""/></div><Sparkles size={21} className="spark spark-one"/><Zap size={18} className="spark spark-two"/></div><span className="eyebrow"><i className="eyebrow-pulse"/> FUZE WORKSPACE</span><h2>{current.title}</h2><p>{page==="queues"?"Build smart download groups and control how transfers run together.":page==="scheduler"?"Set download windows, bandwidth rules and automatic actions.":"A dedicated workspace for managing peer-to-peer transfers."}</p><button className="primary-button" onClick={()=>setModal(true)}><Plus size={16}/>Create new</button></section>}
+          }}/>:<>
+          <div hidden={page!=="queues"}><QueueManager queues={queues} onChange={setQueues} downloads={downloads}/></div>
+          <div hidden={page!=="scheduler"}><Scheduler queues={queues.map(queue=>queue.name)}/></div>
+          {page!=="queues"&&page!=="scheduler"&&<section className="coming-workspace"><div className="coming-visual"><div className="coming-orbit orbit-one"/><div className="coming-orbit orbit-two"/><div className="coming-core"><img src="/fuze-icon.svg" alt=""/></div><Sparkles size={21} className="spark spark-one"/><Zap size={18} className="spark spark-two"/></div><span className="eyebrow"><i className="eyebrow-pulse"/> FUZE WORKSPACE</span><h2>{current.title}</h2><p>A dedicated workspace for managing peer-to-peer transfers.</p><button className="primary-button" onClick={()=>setModal(true)}><Plus size={16}/>Create new</button></section>}
+        </>}
         <footer className="app-footer"><span>FUZE <b>0.1.0</b><i/>Split. Fuse. Done.</span><span><i className="footer-status"/>Preview mode · Engine not connected <i/>Built for speed</span></footer>
       </div>
     </main>
