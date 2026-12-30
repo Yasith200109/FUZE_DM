@@ -140,6 +140,6 @@ Phase F11 adds typed engine status, capability, download, and event contracts pl
 
 ## Production Polish & Frontend Completion
 
-Phase F12 completes the frontend hardening pass with collision-resistant IDs, strict HTTP/HTTPS URL normalization, safe JSON export handling and production document metadata. See [the Phase F12 guide](docs/PHASE_F12_PRODUCTION_POLISH.md).
+Phase F12 completes the frontend hardening pass with collision-resistant IDs, strict HTTP/HTTPS URL normalization, safe JSON export handling, production document metadata, supported Vite/Vitest/jsdom tooling and Recharts v3. CI now reports dependency advisories and blocks high/critical vulnerabilities. See [the Phase F12 guide](docs/PHASE_F12_PRODUCTION_POLISH.md).
 
 **Important:** this completes the frontend code track, not the native transfer engine. Browser-local preview behavior stays clearly separated from the Tauri/Rust implementation.
