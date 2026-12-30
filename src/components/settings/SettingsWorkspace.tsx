@@ -1,10 +1,13 @@
 import { useState } from "react";
 import {
-  Bell, Check, ChevronRight, CircleHelp, Download, Folder, Gauge,
-  HardDrive, Laptop, LockKeyhole, Monitor, Moon, Palette, RotateCcw,
-  ShieldCheck, SlidersHorizontal, Sun, Upload, Wifi, Zap
+  Activity, Bell, Cable, Check, CheckCircle2, ChevronRight, CircleAlert,
+  CircleHelp, ClipboardList, CloudDownload, Database, Download, FileCheck,
+  Film, Folder, Gauge, HardDrive, Laptop, LockKeyhole, Magnet, Monitor,
+  Moon, Palette, RotateCcw, Server, ShieldCheck, SlidersHorizontal,
+  Smartphone, Sun, Upload, Wifi, Zap, type LucideIcon
 } from "lucide-react";
 import { Button } from "../ui";
+import "./settings-f6.css";
 
 export type AppPreferences = {
   theme: "dark" | "light";
@@ -65,7 +68,7 @@ type SettingsWorkspaceProps = {
   onToast: (message: string) => void;
 };
 
-type SettingSection = "general" | "appearance" | "downloads" | "network" | "notifications" | "privacy" | "updates";
+type SettingSection = "general" | "appearance" | "downloads" | "network" | "notifications" | "privacy" | "updates" | "integrations" | "permissions" | "diagnostics";
 
 const sections: { id: SettingSection; label: string; description: string; icon: typeof SlidersHorizontal }[] = [
   { id: "general", label: "General", description: "Startup and app behaviour", icon: Laptop },
@@ -74,7 +77,10 @@ const sections: { id: SettingSection; label: string; description: string; icon: 
   { id: "network", label: "Network", description: "Speed and connection limits", icon: Wifi },
   { id: "notifications", label: "Notifications", description: "Choose what FUZE tells you", icon: Bell },
   { id: "privacy", label: "Privacy & safety", description: "Local controls and diagnostics", icon: LockKeyhole },
-  { id: "updates", label: "Updates", description: "Release preferences", icon: Zap }
+  { id: "updates", label: "Updates", description: "Release preferences", icon: Zap },
+  { id: "integrations", label: "Integrations", description: "Desktop engine and adapters", icon: Cable },
+  { id: "permissions", label: "Permissions", description: "Device access and privacy", icon: ShieldCheck },
+  { id: "diagnostics", label: "Diagnostics", description: "Runtime health and safe reports", icon: Activity }
 ];
 
 const accents = [
@@ -106,6 +112,52 @@ function SettingSwitch({
       <button type="button" role="switch" aria-checked={checked} className={"preference-switch " + (checked ? "on" : "")} onClick={() => onChange(!checked)}>
         <span />
       </button>
+    </div>
+  );
+}
+
+function IntegrationCard({
+  icon: Icon,
+  title,
+  description,
+  detail,
+  status
+}: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  detail: string;
+  status: string;
+}) {
+  return (
+    <article className="f6-integration-card">
+      <span className="f6-integration-icon"><Icon size={18} /></span>
+      <div className="f6-integration-copy">
+        <div className="f6-integration-title"><b>{title}</b><span className="f6-status-neutral">{status}</span></div>
+        <p>{description}</p>
+        <small>{detail}</small>
+      </div>
+    </article>
+  );
+}
+
+function PermissionRow({
+  icon: Icon,
+  title,
+  purpose,
+  preference
+}: {
+  icon: LucideIcon;
+  title: string;
+  purpose: string;
+  preference: string;
+}) {
+  return (
+    <div className="f6-permission-row">
+      <span className="f6-permission-icon"><Icon size={16} /></span>
+      <span className="f6-permission-copy"><b>{title}</b><small>{purpose}</small></span>
+      <span className="f6-permission-state">{preference}</span>
+      <span className="f6-permission-unavailable">Native access unavailable</span>
     </div>
   );
 }
@@ -310,6 +362,160 @@ export function SettingsWorkspace({ preferences, onChange, onReset, onToast }: S
                 </div>
               </div>
               <div className="preference-update-card"><span className="preference-update-mark"><Zap size={18} /></span><span><b>FUZE Desktop 0.1.0</b><small>Current frontend preview build · updater not connected</small></span><Button size="sm" variant="secondary" onClick={() => onToast("Update service is not connected yet")}>Check now</Button></div>
+            </div>
+          )}
+
+          {activeSection === "integrations" && (
+            <div className="settings-section-body f6-settings-section">
+              <SectionIntro eyebrow="NATIVE SERVICES & ADAPTERS" title="Connect the engines behind FUZE." description="See which desktop services are ready for the frontend and which still need a native implementation." />
+
+              <div className="f6-engine-overview">
+                <div className="f6-engine-mark"><Server size={22} /></div>
+                <div className="f6-engine-summary">
+                  <span className="f6-status-neutral">FRONTEND PREVIEW · NATIVE BRIDGE UNAVAILABLE</span>
+                  <b>FUZE is running without a desktop engine.</b>
+                  <p>This repository branch contains the React/Vite frontend. A Tauri shell, Rust command bridge and native service runtime are not present here.</p>
+                </div>
+                <span className="f6-engine-state"><i /> Not connected</span>
+              </div>
+
+              <div className="f6-integration-grid">
+                <IntegrationCard
+                  icon={CloudDownload}
+                  title="HTTP / HTTPS download engine"
+                  description="Real file requests, segmented transfers, pause/resume, retries and integrity checks."
+                  detail="Requires the native transfer service and typed progress events."
+                  status="Not connected"
+                />
+                <IntegrationCard
+                  icon={Magnet}
+                  title="BitTorrent engine"
+                  description="Magnet metadata, trackers, DHT, peer connections, piece selection and seeding."
+                  detail="Requires a native BitTorrent runtime and safe filesystem integration."
+                  status="Not connected"
+                />
+                <IntegrationCard
+                  icon={Film}
+                  title="Media extraction adapter"
+                  description="Source metadata, available formats, thumbnails and permitted media processing."
+                  detail="Requires an authorized source adapter and native media pipeline."
+                  status="Not connected"
+                />
+                <IntegrationCard
+                  icon={Smartphone}
+                  title="Desktop services"
+                  description="System tray, startup registration, native notifications and background scheduling."
+                  detail="Requires Tauri plugins, OS permission handling and lifecycle events."
+                  status="Not connected"
+                />
+                <IntegrationCard
+                  icon={Folder}
+                  title="Filesystem provider"
+                  description="Folder picker, real destination paths, open/reveal, file scanning and cleanup."
+                  detail="Requires scoped filesystem commands and path validation."
+                  status="Not connected"
+                />
+                <IntegrationCard
+                  icon={ClipboardList}
+                  title="Clipboard provider"
+                  description="Permissioned link detection and user-approved import suggestions."
+                  detail="Requires explicit native permission and clipboard change events."
+                  status="Not connected"
+                />
+              </div>
+
+              <div className="f6-contract-panel">
+                <div className="f6-contract-heading"><span><Code2 size={16} /> Integration contract</span><span className="f6-status-neutral">DESIGN TARGET</span></div>
+                <p>The native layer should expose typed commands and events rather than letting UI components call OS services directly.</p>
+                <div className="f6-contract-chips">
+                  <code>engine.get_status</code>
+                  <code>download.start / pause / resume</code>
+                  <code>torrent.add / set_file_priority</code>
+                  <code>media.inspect / prepare</code>
+                  <code>permission.request / status</code>
+                  <code>engine.event.progress / state</code>
+                </div>
+                <small>These are proposed contract names for the next integration work, not implemented commands.</small>
+              </div>
+            </div>
+          )}
+
+          {activeSection === "permissions" && (
+            <div className="settings-section-body f6-settings-section">
+              <SectionIntro eyebrow="DEVICE ACCESS & CONSENT" title="Know what FUZE needs access to." description="Review the purpose of each desktop permission and the related preference currently saved in this frontend." />
+
+              <div className="f6-permission-banner">
+                <ShieldCheck size={19} />
+                <span><b>No operating-system permissions have been requested.</b><small>Changing a preference here only saves a local setting. This preview does not open Windows permission prompts or read device data.</small></span>
+              </div>
+
+              <div className="f6-permission-list">
+                <PermissionRow icon={Folder} title="File system access" purpose="Choose download folders, write completed files and reveal them in Explorer." preference="Folder path saved" />
+                <PermissionRow icon={ClipboardList} title="Clipboard read access" purpose="Offer copied HTTP, HTTPS or magnet links for review before adding." preference={preferences.clipboardMonitoring ? "Preference enabled" : "Preference off"} />
+                <PermissionRow icon={Bell} title="Notifications" purpose="Show completion/failure alerts and optional notification sounds." preference={preferences.notificationsEnabled ? "Preference enabled" : "Preference off"} />
+                <PermissionRow icon={Laptop} title="Startup and system tray" purpose="Register startup behavior and keep FUZE available in the notification area." preference={preferences.openAtLogin || preferences.closeToTray ? "Preference enabled" : "Preference off"} />
+                <PermissionRow icon={FileCheck} title="Completed-file scanning" purpose="Request a configured security scan before opening a downloaded file." preference={preferences.scanCompletedFiles ? "Preference enabled" : "Preference off"} />
+              </div>
+
+              <div className="f6-permission-footnote"><CircleHelp size={14} /><span>FUZE should request each capability only when the user invokes the related feature, explain why it is needed and provide a way to revoke access. No blanket permission request is made at startup.</span></div>
+            </div>
+          )}
+
+          {activeSection === "diagnostics" && (
+            <div className="settings-section-body f6-settings-section">
+              <SectionIntro eyebrow="RUNTIME HEALTH & SUPPORT" title="A clear picture of this FUZE build." description="Review the current preview environment or export a small diagnostic report for troubleshooting." />
+
+              <div className="f6-diagnostics-grid">
+                <div className="f6-diagnostic-card"><span>Application</span><b>FUZE Desktop 0.1.0</b><small>React + TypeScript + Vite frontend</small></div>
+                <div className="f6-diagnostic-card"><span>Runtime mode</span><b>Browser preview</b><small>No native desktop process attached</small></div>
+                <div className="f6-diagnostic-card"><span>Native command bridge</span><b className="f6-diagnostic-pending">Unavailable</b><small>No Tauri/Rust bridge in this branch</small></div>
+                <div className="f6-diagnostic-card"><span>Preference storage</span><b>Browser local storage</b><small>Device-local preview configuration</small></div>
+              </div>
+
+              <div className="f6-report-panel">
+                <div className="f6-report-icon"><ClipboardList size={20} /></div>
+                <div className="f6-report-copy">
+                  <b>Export a safe diagnostic report</b>
+                  <p>Create a JSON report locally. It includes the app version, preview/runtime status and selected non-sensitive preference flags.</p>
+                  <small>It excludes download names, source URLs, destination paths, clipboard contents and downloaded file data. Nothing is uploaded.</small>
+                </div>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  leadingIcon={<Download size={14} />}
+                  onClick={() => {
+                    const report = {
+                      schemaVersion: 1,
+                      generatedAt: new Date().toISOString(),
+                      application: { name: "FUZE Desktop", version: "0.1.0", mode: "frontend-preview" },
+                      runtime: { renderer: "React + Vite", nativeShell: "not-included", commandBridge: "unavailable" },
+                      integrations: { http: "not-connected", bittorrent: "not-connected", mediaExtractor: "not-connected", filesystem: "not-connected", clipboard: "not-connected", desktopServices: "not-connected" },
+                      preferences: {
+                        theme: preferences.theme,
+                        accent: preferences.accent,
+                        compactMode: preferences.compactMode,
+                        updateChannel: preferences.updateChannel,
+                        notificationsEnabled: preferences.notificationsEnabled,
+                        clipboardMonitoringPreference: preferences.clipboardMonitoring,
+                        diagnosticsSharingPreference: preferences.shareDiagnostics
+                      },
+                      privacy: { includesDownloadNames: false, includesSourceUrls: false, includesDestinationPaths: false, includesClipboardContent: false, includesFileBytes: false, uploaded: false }
+                    };
+                    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+                    const objectUrl = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.href = objectUrl;
+                    link.download = "fuze-diagnostics-" + new Date().toISOString().slice(0, 10) + ".json";
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    URL.revokeObjectURL(objectUrl);
+                    onToast("Safe diagnostic report exported locally");
+                  }}
+                >Export report</Button>
+              </div>
+
+              <div className="f6-diagnostics-notice"><Info size={14} /><span><b>Diagnostics sharing is not active.</b> Your existing preference is saved locally only. This preview does not send crash reports, telemetry or performance data.</span></div>
             </div>
           )}
 
