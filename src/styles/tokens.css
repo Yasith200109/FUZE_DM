@@ -1,0 +1,65 @@
+:root {
+  /* FUZE brand */
+  --fuze-brand-violet: #7C3AED;
+  --fuze-brand-cyan: #22D3EE;
+  --fuze-brand-ink: #0B1020;
+  --fuze-brand-paper: #F5F7FF;
+
+  /* Typography */
+  --fuze-font-body: "DM Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --fuze-font-display: "Manrope", var(--fuze-font-body);
+  --fuze-type-2xs: 0.6875rem;
+  --fuze-type-xs: 0.75rem;
+  --fuze-type-sm: 0.875rem;
+  --fuze-type-md: 1rem;
+  --fuze-type-lg: 1.125rem;
+  --fuze-type-xl: 1.375rem;
+  --fuze-type-2xl: 1.75rem;
+  --fuze-leading-tight: 1.2;
+  --fuze-leading-normal: 1.55;
+
+  /* Spacing — 4px base unit */
+  --fuze-space-1: 4px;
+  --fuze-space-2: 8px;
+  --fuze-space-3: 12px;
+  --fuze-space-4: 16px;
+  --fuze-space-5: 20px;
+  --fuze-space-6: 24px;
+  --fuze-space-8: 32px;
+  --fuze-space-10: 40px;
+  --fuze-space-12: 48px;
+
+  /* Shapes */
+  --fuze-radius-xs: 5px;
+  --fuze-radius-sm: 8px;
+  --fuze-radius-md: 12px;
+  --fuze-radius-lg: 16px;
+  --fuze-radius-xl: 20px;
+  --fuze-radius-pill: 999px;
+
+  /* Motion */
+  --fuze-motion-instant: 100ms;
+  --fuze-motion-fast: 160ms;
+  --fuze-motion-normal: 220ms;
+  --fuze-motion-slow: 320ms;
+  --fuze-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --fuze-ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Semantic aliases — resolve against the active theme in index.css */
+  --fuze-canvas: var(--bg);
+  --fuze-sidebar: var(--sidebar);
+  --fuze-surface: var(--panel);
+  --fuze-surface-raised: var(--panel-raised);
+  --fuze-surface-muted: var(--panel-soft);
+  --fuze-text: var(--text);
+  --fuze-text-muted: var(--muted);
+  --fuze-text-subtle: var(--faint);
+  --fuze-border: var(--line);
+  --fuze-border-strong: var(--line-strong);
+  --fuze-focus-ring: 0 0 0 3px rgba(124, 58, 237, 0.24);
+  --fuze-shadow-floating: var(--shadow);
+}
+
+:root[data-theme="light"] {
+  --fuze-focus-ring: 0 0 0 3px rgba(112, 68, 216, 0.18);
+}
