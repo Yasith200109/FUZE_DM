@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   Activity, ArrowDownToLine, ArrowLeft, CheckCircle2, Clock3,
   FolderOpen, Gauge, HardDrive, Network, Pause, Play,
