@@ -22,3 +22,54 @@
 @media(max-width:960px){.sidebar{width:70px;min-width:70px;padding-right:10px;padding-left:10px}.brand-row{justify-content:center;padding:0}.brand-logo{width:38px;height:38px;object-fit:cover;object-position:left center}.brand-copy,.sidebar-collapse,.new-download-button span,.new-download-button kbd,.nav-group-label,.nav-item span,.nav-count,.nav-tag,.sidebar-storage,.profile-copy,.profile-more{display:none}.new-download-button{justify-content:center;padding:0}.nav-item{justify-content:center;padding:0}.profile-card{justify-content:center;padding-right:0;padding-left:0}.dashboard-grid{grid-template-columns:1fr}.speed-panel{display:grid;grid-template-columns:1fr 1fr;align-items:center}.speed-panel .panel-heading{grid-column:1/-1}.speed-panel .gauge-wrap{grid-row:span 2}.speed-stats{border:0}.network-line{grid-column:2;border-top:1px solid var(--line)}}
 @media(max-width:720px){.topbar{height:auto;min-height:60px;padding:10px 15px}.breadcrumb{font-size:9px}.search-box{width:min(38vw,190px)}.search-box kbd,.help-button span{display:none}.topbar-actions{gap:5px}.content-scroll{padding:22px 14px 14px}.page-heading{align-items:flex-start;flex-direction:column;gap:14px}.page-heading h1{font-size:23px}.heading-actions{width:100%}.heading-actions button:last-child{margin-left:auto}.metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.metric-card{min-height:112px;padding:12px}.metric-value{font-size:22px}.bottom-grid{grid-template-columns:1fr}.table-head{display:none}.download-row{grid-template-columns:minmax(0,1fr) 80px;gap:8px;padding:11px 5px}.download-row .progress-cell{grid-column:1;grid-row:2;padding-left:42px}.download-row .status-cell{display:none}.download-row .row-action{grid-column:2;grid-row:1}.download-row .file-cell{grid-column:1;grid-row:1}.panel{padding-right:12px;padding-left:12px}.panel-footer{gap:8px}.panel-footer>span,.panel-footer button{font-size:7px}.app-footer{flex-direction:column;gap:8px}.coming-workspace{min-height:440px;padding:20px}.speed-panel{display:block}.speed-panel .gauge-wrap{margin-top:7px}.settings-row{gap:8px}.setting-copy span{max-width:180px;line-height:1.4}.settings-status{font-size:8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* Phase 2 — dashboard and download library controls */
+.downloads-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:16px;padding:11px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.filter-tabs{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.filter-tab{min-height:32px;display:inline-flex;align-items:center;gap:7px;padding:0 10px;color:var(--muted);border:1px solid transparent;border-radius:8px;background:transparent;font-size:10px;font-weight:600;transition:background .16s ease,color .16s ease,border-color .16s ease}
+.filter-tab:hover{color:var(--text);background:var(--panel-raised)}
+.filter-tab.active{color:#D9CBFF;border-color:rgba(139,92,246,.22);background:var(--purple-soft)}
+:root[data-theme="light"] .filter-tab.active{color:#6335C8}
+.filter-tab span{min-width:19px;padding:2px 5px;color:var(--muted);border-radius:5px;background:var(--panel-raised);font-size:9px;text-align:center}
+.sort-control{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:10px}
+.sort-select-wrap{height:34px;display:inline-flex;align-items:center;gap:7px;padding:0 9px;color:var(--muted);border:1px solid var(--line-strong);border-radius:8px;background:var(--panel-soft)}
+.sort-select-wrap select{max-width:150px;color:var(--text);border:0;outline:0;background:transparent;font:inherit;cursor:pointer}
+.sort-select-wrap option{color:#182238;background:#fff}
+.bulk-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:10px 12px;border:1px solid rgba(139,92,246,.2);border-radius:10px;background:var(--purple-soft)}
+.bulk-selection{color:var(--muted);font-size:10px}
+.bulk-selection b{margin-right:4px;color:var(--text);font:700 13px 'Manrope',sans-serif}
+.bulk-actions{display:flex;align-items:center;gap:7px}
+.clear-selection{width:30px;height:30px;display:grid;place-items:center;color:var(--muted);border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.clear-selection:hover{color:var(--text);border-color:var(--line-strong)}
+.table-select{width:25px;display:flex;align-items:center;justify-content:center}
+.table-select input,.download-select{width:15px;height:15px;margin:0;accent-color:#7C3AED;cursor:pointer}
+.table-head,.download-row{grid-template-columns:25px minmax(180px,1.6fr) minmax(105px,.85fr) 104px 62px}
+.download-row{border-radius:7px}
+.download-row:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
+.download-row .file-cell{padding-left:0}
+.download-row .row-action{opacity:1}
+.download-row .row-action .icon-button:disabled{opacity:.35}
+.download-row .status-cell{min-width:0}
+.download-row .progress-meta{font-size:9px}
+.download-row .progress-meta b{font-size:10px}
+.download-row .progress-track{height:5px}
+.download-table .empty-state{padding:20px 12px}
+.panel-footer>span{font-size:8px}
+@media(max-width:1180px){
+  .table-head,.download-row{grid-template-columns:25px minmax(145px,1.5fr) minmax(90px,.8fr) 92px 55px}
+}
+@media(max-width:720px){
+  .downloads-toolbar{align-items:flex-start;flex-direction:column}
+  .filter-tabs{width:100%}
+  .sort-control{width:100%;justify-content:space-between}
+  .bulk-toolbar{align-items:flex-start;flex-direction:column}
+  .bulk-actions{width:100%;flex-wrap:wrap}
+  .table-head{display:none}
+  .download-row{grid-template-columns:22px minmax(0,1fr) 80px;gap:8px;padding:11px 5px}
+  .download-row .table-select{grid-column:1;grid-row:1;align-self:center}
+  .download-row .file-cell{grid-column:2;grid-row:1}
+  .download-row .row-action{grid-column:3;grid-row:1}
+  .download-row .progress-cell{grid-column:2/4;grid-row:2;padding-left:0}
+  .download-row .status-cell{display:none}
+}
