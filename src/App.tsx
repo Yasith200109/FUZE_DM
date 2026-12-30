@@ -293,17 +293,18 @@ export default function App() {
   const current=meta[page];
   const selectedDownload=downloads.find(d=>d.id===selected)??null;
   return <div className="app-shell">
-    <aside className="sidebar">
+    <a className="skip-to-content" href="#main-content">Skip to main content</a>
+    <aside className="sidebar" aria-label="FUZE workspace sidebar">
       <div className="brand-row"><img className="brand-logo" src={theme==="dark"?"/fuze-logo-light-text.svg":"/fuze-logo-dark-text.svg"} alt="FUZE"/></div>
       <button className="new-download-button" onClick={()=>setModal(true)}><Plus size={17} strokeWidth={2.5}/><span>New download</span><kbd>⌘ N</kbd></button>
-      <nav className="side-nav">{groups.map(group=><div className="nav-group" key={group.title}><div className="nav-group-label">{group.title}</div>{group.items.map(item=>{const Icon=item.icon;return <button key={item.key} className={"nav-item "+((page===item.key||(page==="details"&&item.key==="downloads"))?"active":"")} onClick={()=>{setPage(item.key);setSelectedIds([]);setStatusFilter("all");}}><Icon size={17} strokeWidth={1.8}/><span>{item.label}</span>{item.key==="downloads"&&<small className="nav-count">{downloads.length}</small>}{item.tag&&<small className="nav-tag">{item.tag}</small>}</button>;})}</div>)}</nav>
+      <nav className="side-nav" aria-label="Primary navigation">{groups.map(group=><div className="nav-group" key={group.title}><div className="nav-group-label">{group.title}</div>{group.items.map(item=>{const Icon=item.icon;const isCurrent=page===item.key||(page==="details"&&item.key==="downloads");return <button key={item.key} type="button" aria-current={isCurrent?"page":undefined} className={"nav-item "+(isCurrent?"active":"")} onClick={()=>{setPage(item.key);setSelectedIds([]);setStatusFilter("all");}}><Icon size={17} strokeWidth={1.8}/><span>{item.label}</span>{item.key==="downloads"&&<small className="nav-count">{downloads.length}</small>}{item.tag&&<small className="nav-tag">{item.tag}</small>}</button>;})}</div>)}</nav>
       <div className="sidebar-spacer"/>
       <div className="sidebar-storage"><div className="storage-top"><span>Storage used</span><b>68%</b></div><div className="storage-track"><span/></div><div className="storage-bottom"><span>421 GB used</span><span>1 TB</span></div></div>
-      <button className={"nav-item settings-link "+(page==="settings"?"active":"")} onClick={()=>setPage("settings")}><Settings size={17}/><span>Settings</span></button>
+      <button type="button" aria-current={page==="settings"?"page":undefined} className={"nav-item settings-link "+(page==="settings"?"active":"")} onClick={()=>setPage("settings")}><Settings size={17}/><span>Settings</span></button>
       <div className="profile-card"><div className="avatar">YD</div><div className="profile-copy"><b>Yasith D.</b><span>Personal workspace</span></div><span className="profile-more"><MoreHorizontal size={17}/></span></div>
     </aside>
 
-    <main className="main-area">
+    <main id="main-content" className="main-area" tabIndex={-1}>
       <header className="topbar">
         <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14}/><b>{current.title}</b></div>
         <div className="topbar-actions">
@@ -314,7 +315,7 @@ export default function App() {
         </div>
       </header>
 
-      <div className="content-scroll">
+      <div className="content-scroll" id="workspace-content" aria-label={current.title}>
         {page!=="details"&&<div className="page-heading"><div><div className="eyebrow"><i className="eyebrow-pulse"/> YOUR WORKSPACE</div><h1>{current.title}</h1><p>{current.subtitle}</p></div><div className="heading-actions">{page==="overview"&&<Button variant="secondary" leadingIcon={<ListFilter size={16}/>} trailingIcon={<ChevronDown size={14}/>} onClick={()=>setExpanded(v=>!v)}>{expanded?"Show fewer":"Show more"}</Button>}{(page==="overview"||page==="downloads"||page==="library"||page==="completed")&&<Button variant="primary" leadingIcon={<Plus size={17}/>} onClick={()=>setModal(true)}>Add download</Button>}</div></div>}
 
         {page==="details"?(selectedDownload?<DownloadDetails download={selectedDownload} onBack={()=>setPage(detailsReturnPage)} onToggle={()=>toggle(selectedDownload.id)} onRetry={()=>retryDownload(selectedDownload.id)} onRemove={()=>{removeDownload(selectedDownload.id);setPage(detailsReturnPage);}}/>:<div className="empty-state detail-missing-state"><b>Download not found</b><span>This item may have been removed from your library.</span><Button variant="secondary" size="sm" onClick={()=>setPage("downloads")}>Back to downloads</Button></div>):page==="library"||page==="completed"?<DownloadLibrary key={page} downloads={downloads} mode={page==="completed"?"completed":"all"} onOpen={id=>{setSelected(id);setDetailsReturnPage(page);setPage("details");}} onRemove={removeDownload} onAdd={()=>setModal(true)}/>:page==="settings"?<SettingsWorkspace preferences={preferences} onChange={changes=>setPreferences(current=>({...current,...changes}))} onReset={()=>{setPreferences({...APP_DEFAULT_PREFERENCES});setToast("Preferences restored to defaults");}} onToast={setToast}/>:page==="backup"?<BackupWorkspace preferences={preferences} downloads={downloads} activities={activities} removedDownloads={removedDownloads} queues={queues} onImport={(payload:BackupPayload)=>{setPreferences({...APP_DEFAULT_PREFERENCES,...payload.data.preferences} as AppPreferences);setDownloads(payload.data.downloads as DownloadItem[]);setActivities(payload.data.activities as ActivityRecord[]);setRemovedDownloads(payload.data.removedDownloads as RemovedHistoryDownload[]);setQueues(payload.data.queues as QueueRecord[]);setSelected("");setSelectedIds([]);setToast("Backup restored to this preview workspace");}} onToast={setToast}/>:page==="history"?<HistoryWorkspace downloads={downloads} removedDownloads={removedDownloads} events={activities} onRemove={removeDownload} onRestore={restoreDownload} onClearEvents={()=>{setActivities([]);setToast("Activity history cleared");}} onClearRemoved={()=>{setRemovedDownloads([]);setToast("Recently removed list cleared");}}/>:page==="overview"||page==="downloads"?<>
@@ -378,6 +379,6 @@ export default function App() {
     </main>
 
     <AnimatePresence>{modal&&<AddDownloadDialog onClose={()=>setModal(false)} existingDownloads={downloads} onAddMany={addDownloads}/>}</AnimatePresence>
-    <AnimatePresence>{toast&&<motion.div className="toast" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:8}}><CheckCircle2 size={16}/>{toast}</motion.div>}</AnimatePresence>
+    <AnimatePresence>{toast&&<motion.div className="toast" role="status" aria-live="polite" aria-atomic="true" initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:8}}><CheckCircle2 size={16}/>{toast}</motion.div>}</AnimatePresence>
   </div>;
 }
