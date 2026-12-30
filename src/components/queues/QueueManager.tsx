@@ -1,5 +1,6 @@
 import { useMemo, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
-import { ArrowDown, ArrowUp, Check, Clock3, Layers3, Pause, Play, Plus, Settings2, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Clock3, GripVertical, Layers3, Pause, Play, Plus, Settings2, Zap } from "lucide-react";
+import "./queue-f3.css";
 import { Button } from "../ui";
 
 export type QueueRecord = {
@@ -8,6 +9,8 @@ export type QueueRecord = {
   maxConnections: number;
   enabled: boolean;
   tint: "violet" | "cyan" | "blue" | "orange";
+  priority?: "urgent" | "high" | "normal" | "low";
+  maxBandwidthMbps?: number;
 };
 
 export type QueueDownload = {
@@ -38,6 +41,8 @@ export function QueueManager({ queues, onChange, downloads }: QueueManagerProps)
   const [queueName, setQueueName] = useState("");
   const [connectionCount, setConnectionCount] = useState("4");
   const [queueError, setQueueError] = useState("");
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const activeQueue = queues.find(queue => queue.id === selectedQueue) ?? queues[0];
   const queueItems = useMemo(() => {
@@ -59,6 +64,17 @@ export function QueueManager({ queues, onChange, downloads }: QueueManagerProps)
 
   const updateQueue = (id: string, changes: Partial<QueueRecord>) => {
     onChange(current => current.map(queue => queue.id === id ? { ...queue, ...changes } : queue));
+  };
+
+  const reorderItem = (sourceId: string, targetId: string) => {
+    if (!activeQueue || sourceId === targetId) return;
+    const ids = queueItems.map(item => item.id);
+    const from = ids.indexOf(sourceId);
+    const to = ids.indexOf(targetId);
+    if (from < 0 || to < 0) return;
+    ids.splice(from, 1);
+    ids.splice(to, 0, sourceId);
+    setOrder(current => ({ ...current, [activeQueue.id]: ids }));
   };
 
   const moveItem = (id: string, direction: -1 | 1) => {
@@ -97,6 +113,8 @@ export function QueueManager({ queues, onChange, downloads }: QueueManagerProps)
       name: clean,
       maxConnections: Number(connectionCount),
       enabled: true,
+      priority: "normal",
+      maxBandwidthMbps: 0,
       tint: colors[queues.length % colors.length]
     };
     onChange(current => [...current, next]);
@@ -154,13 +172,13 @@ export function QueueManager({ queues, onChange, downloads }: QueueManagerProps)
               return (
                 <button type="button" key={queue.id} className={"queue-group-card " + queue.tint + (activeQueue.id === queue.id ? " selected" : "")} onClick={() => setSelectedQueue(queue.id)} aria-pressed={activeQueue.id === queue.id}>
                   <span className="queue-group-icon"><Layers3 size={17} /></span>
-                  <span className="queue-group-copy"><b>{queue.name}</b><small>{count} {count === 1 ? "download" : "downloads"} · {queue.maxConnections} connections</small></span>
+                  <span className="queue-group-copy"><b>{queue.name}</b><small>{count} {count === 1 ? "download" : "downloads"} · {queue.maxConnections} connections · {(queue.priority ?? "normal").toUpperCase()}</small></span>
                   <span className={"queue-group-state " + (queue.enabled ? "enabled" : "paused")} />
                 </button>
               );
             })}
           </div>
-          <div className="queue-footnote"><i /> Queue controls update this local preview only.</div>
+          <div className="queue-footnote"><i /> Queue controls update this local preview only. Drag items to reorder; arrow controls remain available for keyboard and touch users.</div>
         </aside>
 
         <div className="queue-detail-panel">
@@ -175,11 +193,23 @@ export function QueueManager({ queues, onChange, downloads }: QueueManagerProps)
             </button>
           </div>
 
-          <div className="queue-settings-row">
-            <div><span className="queue-setting-icon"><Settings2 size={16} /></span><span><b>Connection limit</b><small>Maximum simultaneous segments</small></span></div>
-            <select aria-label="Maximum connections" value={String(activeQueue.maxConnections)} onChange={event => updateQueue(activeQueue.id, { maxConnections: Number(event.target.value) })}>
-              {["1", "2", "4", "8", "16"].map(value => <option key={value} value={value}>{value} connections</option>)}
-            </select>
+          <div className="queue-f3-controls">
+            <div className="queue-settings-row">
+              <div><span className="queue-setting-icon"><Settings2 size={16} /></span><span><b>Connection limit</b><small>Maximum simultaneous segments</small></span></div>
+              <select aria-label="Maximum connections" value={String(activeQueue.maxConnections)} onChange={event => updateQueue(activeQueue.id, { maxConnections: Number(event.target.value) })}>
+                {["1", "2", "4", "8", "16"].map(value => <option key={value} value={value}>{value} connections</option>)}
+              </select>
+            </div>
+            <div className="queue-settings-row">
+              <div><span className="queue-setting-icon"><Zap size={16} /></span><span><b>Queue priority</b><small>Relative scheduling preference</small></span></div>
+              <select aria-label="Queue priority" value={activeQueue.priority ?? "normal"} onChange={event => updateQueue(activeQueue.id, { priority: event.target.value as QueueRecord["priority"] })}>
+                <option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option>
+              </select>
+            </div>
+            <div className="queue-settings-row queue-bandwidth-row">
+              <div><span className="queue-setting-icon"><Clock3 size={16} /></span><span><b>Queue bandwidth cap</b><small>0 MB/s keeps this queue unlimited</small></span></div>
+              <label><input type="number" aria-label="Queue bandwidth cap in megabytes per second" min="0" max="10000" step="1" value={activeQueue.maxBandwidthMbps ?? 0} onChange={event => updateQueue(activeQueue.id, { maxBandwidthMbps: Math.max(0, Math.min(10000, Number(event.target.value) || 0)) })}/><span>MB/s</span></label>
+            </div>
           </div>
 
           <div className="queue-items-heading"><div><h4>Downloads in this queue</h4><p>Move an item between groups or change its priority.</p></div><span>{queueItems.length.toString().padStart(2, "0")} ITEMS</span></div>
@@ -187,14 +217,23 @@ export function QueueManager({ queues, onChange, downloads }: QueueManagerProps)
           {queueItems.length ? (
             <div className="queue-download-list">
               {queueItems.map((item, index) => (
-                <article className="queue-download-row" key={item.id}>
+                <article
+                  className={"queue-download-row" + (draggingId === item.id ? " is-dragging" : "") + (dragOverId === item.id ? " is-drag-over" : "")}
+                  key={item.id}
+                  draggable
+                  onDragStart={event => { setDraggingId(item.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", item.id); }}
+                  onDragOver={event => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; if (dragOverId !== item.id) setDragOverId(item.id); }}
+                  onDrop={event => { event.preventDefault(); const sourceId = event.dataTransfer.getData("text/plain") || draggingId; if (sourceId) reorderItem(sourceId, item.id); setDraggingId(null); setDragOverId(null); }}
+                  onDragEnd={() => { setDraggingId(null); setDragOverId(null); }}
+                >
+                  <button type="button" className="queue-drag-handle" aria-label={"Drag to reorder " + item.name} title="Drag to change priority"><GripVertical size={16}/></button>
                   <div className="queue-priority-controls">
                     <button type="button" aria-label={"Move " + item.name + " up"} disabled={index === 0} onClick={() => moveItem(item.id, -1)}><ArrowUp size={13} /></button>
                     <button type="button" aria-label={"Move " + item.name + " down"} disabled={index === queueItems.length - 1} onClick={() => moveItem(item.id, 1)}><ArrowDown size={13} /></button>
                   </div>
                   <span className="queue-file-mark"><Zap size={15} /></span>
-                  <span className="queue-download-copy"><b title={item.name}>{item.name}</b><small>{item.size} · {item.source}</small></span>
-                  <span className={"queue-item-status " + item.status}>{item.status === "downloading" ? "Active" : item.status === "paused" ? "Paused" : "Completed"}</span>
+                  <span className="queue-download-copy"><b title={item.name}>{item.name}</b><small>Priority #{index + 1} · {item.size} · {item.source}</small></span>
+                  <span className={"queue-item-status " + item.status}>{item.status === "downloading" ? "Active" : item.status === "paused" ? "Paused" : item.status === "failed" ? "Failed" : "Completed"}</span>
                   <select aria-label={"Move " + item.name + " to queue"} value={activeQueue.id} onChange={event => changeAssignment(item.id, event.target.value)}>
                     {queues.map(queue => <option key={queue.id} value={queue.id}>{queue.name}</option>)}
                   </select>
