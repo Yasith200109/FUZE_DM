@@ -167,7 +167,7 @@ export default function App() {
     let parsed:URL;
     try{parsed=new URL(rawUrl);}catch{setToast("That URL does not look valid");return;}
     const filename=fileName.trim()||"New download";
-    const kind:FileKind=/\.(zip|rar|7z|tar)$/i.test(filename)?"archive":/\.(mp4|mkv|mov|webm|m4a)$/i.test(filename)?"video":"file";
+    const kind:FileKind=/\.(zip|rar|7z|tar)$/i.test(filename)?"archive":/\.m4a$/i.test(filename)?"audio":/\.(mp4|mkv|mov|webm)$/i.test(filename)?"video":"file";
     const item:DownloadItem={id:String(Date.now()),name:filename,kind,size:"Awaiting engine",downloaded:"0 MB",progress:0,status:"downloading",source:parsed.hostname,tint:"violet"};
     setDownloads(list=>[item,...list]);setSelected(item.id);setSelectedIds([]);setStatusFilter("all");setSortBy("recent");setPage("downloads");setModal(false);setToast("Added to preview list · engine not connected");
   };
