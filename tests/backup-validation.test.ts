@@ -53,8 +53,7 @@ describe("FUZE backup validation", () => {
     }));
     expect(validateBackup(oversized)).toBe(false);
     const unsafe = validPayload();
-    unsafe.data.preferences = { __proto__: { polluted: true } };
-    // Object literal __proto__ changes the prototype instead of creating an own data field.
-    expect(validateBackup(unsafe)).toBe(true);
+    unsafe.data.preferences = JSON.parse('{"__proto__":{"polluted":true}}') as Record<string, unknown>;
+    expect(validateBackup(unsafe)).toBe(false);
   });
 });
