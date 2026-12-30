@@ -101,7 +101,11 @@ function isActivityList(value: unknown): value is ActivityRecord[] {
     typeof item.timestamp === "number" && Number.isFinite(item.timestamp));
 }
 function isRemovedDownloadList(value: unknown): value is RemovedHistoryDownload[] {
-  return Array.isArray(value) && value.every(item => isDownloadItem(item) && isRecord(item) && typeof item.removedAt === "number" && Number.isFinite(item.removedAt));
+  return Array.isArray(value) && value.every(item => {
+    if (!isDownloadItem(item)) return false;
+    const removedAt = (item as unknown as Record<string, unknown>).removedAt;
+    return typeof removedAt === "number" && Number.isFinite(removedAt);
+  });
 }
 function isQueueList(value: unknown): value is QueueRecord[] {
   return Array.isArray(value) && value.every(item => isRecord(item) &&
