@@ -9,9 +9,25 @@ export function getGaugeProgress(speed: number): number {
   return clampGaugeSpeed(speed) / GAUGE_MAX_SPEED;
 }
 
-/** Rotation applied to a needle whose unrotated direction points straight up. */
-export function getGaugeNeedleRotation(speed: number): number {
-  return -90 + getGaugeProgress(speed) * 180;
+/**
+ * Returns a needle tip directly in SVG viewBox coordinates.
+ * Progress 0 points left, 0.5 points up, and 1 points right.
+ * This avoids CSS transform-origin differences between SVG renderers.
+ */
+export function getGaugeNeedleTip(
+  progress: number,
+  centerX: number,
+  centerY: number,
+  length: number
+): { x: number; y: number } {
+  const safeProgress = Number.isFinite(progress)
+    ? Math.min(1, Math.max(0, progress))
+    : 0;
+  const angle = Math.PI + safeProgress * Math.PI;
+  return {
+    x: centerX + Math.cos(angle) * length,
+    y: centerY + Math.sin(angle) * length,
+  };
 }
 
 /** Tick angle in SVG degrees, travelling from the left end across the upper arc. */
