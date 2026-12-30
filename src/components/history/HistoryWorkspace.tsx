@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import "./history.css";
 
-export type HistoryDownloadStatus = "downloading" | "paused" | "completed" | "failed";
+export type HistoryDownloadStatus = "downloading" | "queued" | "paused" | "completed" | "failed";
 export type HistoryFileKind = "video" | "archive" | "image" | "audio" | "file";
 export type ActivityKind = "added" | "queued" | "paused" | "resumed" | "removed" | "restored";
 
@@ -126,6 +126,7 @@ export function HistoryWorkspace({
   }, [events, query, eventFilter, period]);
 
   const activeCount = downloads.filter(item => item.status === "downloading").length;
+  const queuedCount = downloads.filter(item => item.status === "queued").length;
   const pausedCount = downloads.filter(item => item.status === "paused").length;
   const completedCount = downloads.filter(item => item.status === "completed").length;
   const selectedVisible = visibleDownloads.filter(item => selectedIds.includes(item.id));
@@ -156,7 +157,7 @@ export function HistoryWorkspace({
 
     <div className="history-stats">
       <div className="history-stat"><span>Library items</span><strong>{downloads.length.toString().padStart(2, "0")}</strong><small>Current workspace list</small></div>
-      <div className="history-stat"><span>In progress</span><strong>{activeCount.toString().padStart(2, "0")}</strong><small>Active preview entries</small></div>
+      <div className="history-stat"><span>Active + queued</span><strong>{(activeCount + queuedCount).toString().padStart(2, "0")}</strong><small>Preview entries not yet completed</small></div>
       <div className="history-stat"><span>Paused</span><strong>{pausedCount.toString().padStart(2, "0")}</strong><small>Waiting in the list</small></div>
       <div className="history-stat"><span>Recently removed</span><strong>{removedDownloads.length.toString().padStart(2, "0")}</strong><small>Restorable list entries</small></div>
     </div>
@@ -177,6 +178,7 @@ export function HistoryWorkspace({
             {([
               { value: "all", label: "All", count: downloads.length },
               { value: "downloading", label: "Active", count: activeCount },
+              { value: "queued", label: "Queued", count: queuedCount },
               { value: "paused", label: "Paused", count: pausedCount },
               { value: "completed", label: "Completed", count: completedCount },
               { value: "failed", label: "Failed", count: downloads.filter(item => item.status === "failed").length }
