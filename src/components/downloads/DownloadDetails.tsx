@@ -9,7 +9,8 @@ import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { Button, IconButton, StatusBadge } from "../ui";
-import { getGaugeNeedleRotation } from "../../lib/speed-gauge";
+import { getGaugeNeedleTip } from "../../lib/speed-gauge";
+
 
 export type DownloadDetailsRecord = {
   id: string;
@@ -124,7 +125,8 @@ function AdaptiveSpeedometer({ speed, peak, average }: { speed: number; peak: nu
   }, [speed]);
 
   const fraction = Math.max(0, Math.min(speed / scale, 1));
-  const needleAngle = getGaugeNeedleRotation(fraction * 60);
+  const needleTip = getGaugeNeedleTip(fraction, 160, 156, 104);
+  const needleHighlight = getGaugeNeedleTip(fraction, 160, 156, 76);
   const ticks = Array.from({ length: 11 }, (_, index) => {
     const angle = -180 + index * 18;
     return { angle, start: GaugePoint({ centerX: 160, centerY: 156, radius: 116, angle }), end: GaugePoint({ centerX: 160, centerY: 156, radius: index % 5 === 0 ? 98 : 103, angle }) };
@@ -158,12 +160,22 @@ function AdaptiveSpeedometer({ speed, peak, average }: { speed: number; peak: nu
           <text x="26" y="181" className="adaptive-gauge-label">0</text>
           <text x="160" y="21" className="adaptive-gauge-label" textAnchor="middle">{Math.round(scale / 2)}</text>
           <text x="294" y="181" className="adaptive-gauge-label" textAnchor="end">{scale}</text>
-          <motion.g initial={false} animate={{ rotate: needleAngle }} style={{ transformBox: "view-box", transformOrigin: "50% 80.412371%" }} transition={{ type: "spring", stiffness: 72, damping: 17, mass: 0.8 }}>
-            <path d="M160 156 L160 52" stroke="var(--text)" strokeWidth="3.2" strokeLinecap="round" filter="url(#detailNeedleGlow)" />
-            <path d="M160 156 L160 75" stroke="#22D3EE" strokeWidth="1" strokeLinecap="round" />
-            <circle cx="160" cy="156" r="9" fill="var(--text)" />
-            <circle cx="160" cy="156" r="4" fill="#22D3EE" />
-          </motion.g>
+          <motion.line
+            x1={160} y1={156}
+            initial={false}
+            animate={{ x2: needleTip.x, y2: needleTip.y }}
+            transition={{ type: "spring", stiffness: 72, damping: 17, mass: 0.8 }}
+            stroke="var(--text)" strokeWidth="3.2" strokeLinecap="round" filter="url(#detailNeedleGlow)"
+          />
+          <motion.line
+            x1={160} y1={156}
+            initial={false}
+            animate={{ x2: needleHighlight.x, y2: needleHighlight.y }}
+            transition={{ type: "spring", stiffness: 72, damping: 17, mass: 0.8 }}
+            stroke="#22D3EE" strokeWidth="1.1" strokeLinecap="round"
+          />
+          <circle cx="160" cy="156" r="9" fill="var(--text)" />
+          <circle cx="160" cy="156" r="4" fill="#22D3EE" />
         </svg>
         <div className="adaptive-gauge-readout">
           <motion.strong key={speed.toFixed(2)} initial={{ opacity: 0.55, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>{speed.toFixed(2)}</motion.strong>
