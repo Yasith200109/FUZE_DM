@@ -73,6 +73,12 @@ Phase 6 adds a dedicated peer-to-peer workspace with local magnet URI / direct .
 **Important:** the torrent list and swarm figures are sample frontend state. Magnet links are parsed locally for their BitTorrent info hash and tracker-entry count; direct .torrent links are checked for URL shape only. FUZE does not contact trackers or DHT nodes, retrieve metadata, connect to peers, read torrent files, transfer pieces or seed payloads until the native BitTorrent engine is integrated.
 
 
+## Video Grabber UX
+
+Phase F5 upgrades Video Grabber into a source → output profile → download queue workflow, with local URL validation, metadata-pending states, selectable quality/container profiles, duration-scaled sample size estimates, sanitized output filenames and explicit Queued status handoff. See [the Phase F5 guide](docs/PHASE_F5_VIDEO_GRABBER_UX.md) for the manual checklist.
+
+**Important:** no source website is contacted, no title or stream metadata is retrieved, and no media is extracted. Profiles and size estimates are illustrative. Queue handoff creates a local Queued preview record only; the permitted extractor and native transfer engine remain separate integrations.
+
 ## Torrent UX Polish
 
 Phase F4 expands the Torrent inspector with Overview, Files, Peers and Trackers tabs, selective file priorities for bundled preview manifests, per-torrent seeding preferences, separate Queued/Error filters and local preview persistence. See [the Phase F4 guide](docs/PHASE_F4_TORRENT_UX_POLISH.md) for the manual checklist and engine boundary.
